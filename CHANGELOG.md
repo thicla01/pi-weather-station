@@ -340,8 +340,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     count did not pass under its own rule (missed frames during radar playback at dusk failed twice,
     by 0.5 frame per pass) and was closed on that state by the maintainer. Three costs are listed in
     ROADMAP.md (Technical debt). The shipped code is rebased on a later master and adds a few
-    changes the count did not measure, listed in PR 455. **Not yet measured on a Pi 3:** a first,
-    indicative session on a Pi 3B follows.
+    changes the count did not measure, listed in PR 455. A confirmation session of the shipped code
+    was played on the same kiosk on 28 November 2026, against master `06f16d9b`: of the 12 lines
+    played in full, 9 pass (one of them, the AI view's first opening, only under the first-opening
+    rule), and three fail within tolerance, accepted by the maintainer. A real sleep and wake cycle
+    on that kiosk showed no defect. Results in PR 455; they are not compared with the count's.
+    **Not yet measured on a Pi 3:** a first, indicative session on a Pi 3B follows.
   - No server or deploy file changes.
 - **"Reduce motion" now removes transitions instead of shortening them, and stops the map's own
   motion.** With the OS reduced-motion preference on (macOS / iOS "Reduce motion", Android "Remove
