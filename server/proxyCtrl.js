@@ -498,8 +498,63 @@ function smoothCurrentPayload(payload, lat, lon) {
   }
 }
 
+// ── Reverse geocoding: what a failed LocationIQ call becomes ─────────────
+// Until 2026-11 every LocationIQ failure but a 404 left this proxy as a bare
+// 500. The page could not tell a rate limit that clears within a second from
+// a key LocationIQ will never accept, and it retried neither: one failed
+// request left the hero on raw coordinates until the kiosk was relaunched
+// (seen 2026-11-29: ten kiosks relaunched within 5 s on one shared key, two
+// answered `Rate Limited Second`). The page now asks again
+// (client/src/ui/placeLookup.js) and has to know when that can help:
+//
+//   - a 429 goes through as a 429, with a Retry-After when LocationIQ's
+//     message names the limit that was hit;
+//   - any other 4xx goes through as it is (400 invalid request, 401 key
+//     refused, 403 access restricted): asking again cannot change the answer,
+//     and the page does not;
+//   - the rest (5xx, timeout, no answer) stays a 500, which the page retries.
+//
+// The proxy does not retry by itself. The page has to anyway: it alone sees
+// every failure, a failure of this server included. A second retry layer
+// here would double the calls to LocationIQ at the moment the key is
+// saturated, and could not spread them: a request held open can wait a
+// second or two, the page can wait minutes.
+
+// Seconds before a rate-limited request can pass again, by the message of
+// LocationIQ's 429 (https://docs.locationiq.com/docs/errors). The free plan
+// allows 2 requests a second, 60 a minute and 5 000 a day, for the key: every
+// kiosk that uses it shares them. LocationIQ does not publish when the daily
+// quota resets, so that case asks for an hour: 24 tries a day at most while
+// it lasts. A 429 with any other message gets no Retry-After, and the page
+// follows its own back-off, rather than a wait this server would be guessing.
+const LOCATIONIQ_RETRY_AFTER_S = new Map([
+  ["Rate Limited Second", 1],
+  ["Rate Limited Minute", 60],
+  ["Rate Limited Day", 60 * 60],
+]);
+
 /**
- * Proxy: reverse geocode via LocationIQ, keeping the API key server-side
+ * The status, and the Retry-After if any, this proxy answers with when a
+ * LocationIQ reverse-geocode call fails (a 404, "no address here", is not a
+ * failure and is handled before).
+ *
+ * @param {number} status LocationIQ's HTTP status; 500 when it did not answer
+ * @param {*} message the `error` text of LocationIQ's answer, if it had one
+ * @returns {{status: number, retryAfterS: (number|null)}} the status to send
+ *   and the Retry-After in seconds, null for none
+ */
+function reverseGeoFailure(status, message) {
+  if (status === 429) {
+    return { status: 429, retryAfterS: LOCATIONIQ_RETRY_AFTER_S.get(message) ?? null };
+  }
+  if (status >= 400 && status < 500) return { status, retryAfterS: null };
+  return { status: 500, retryAfterS: null };
+}
+
+/**
+ * Proxy: reverse geocode via LocationIQ, keeping the API key server-side.
+ * Answers 200 with LocationIQ's JSON, 204 when LocationIQ has no address for
+ * the point, and on a failure the status picked by `reverseGeoFailure`.
  *
  * @param {Object} req
  * @param {Object} req.query
@@ -551,7 +606,11 @@ async function reverseGeocode(req, res) {
       return res.status(204).end();
     }
     recordServiceCall("LocationIQ", status, message);
-    return res.status(500).json("Reverse geocoding failed").end();
+    const failure = reverseGeoFailure(status, message);
+    if (failure.retryAfterS !== null) {
+      res.setHeader("Retry-After", String(failure.retryAfterS));
+    }
+    return res.status(failure.status).json("Reverse geocoding failed").end();
   }
 }
 
@@ -903,10 +962,12 @@ module.exports = {
   // every call site, not just the three proxy endpoints here.
   spaceTomorrowCall,
   // Pure helpers exposed for unit tests — keeps the public surface clean
-  // while letting test/proxyRetry.test.js exercise the retry + spacing.
+  // while letting test/proxyRetry.test.js exercise the retry + spacing and
+  // test/reverseGeocodeProxy.test.js the reverse-geocode failure mapping.
   __test: {
     isTransientError, retryTransient, createSpacer,
     roundedMean, pushAndSmoothCurrent, smoothCurrentPayload,
     currentTempHistory, CURRENT_SMOOTH_WINDOW,
+    reverseGeoFailure,
   },
 };

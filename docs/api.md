@@ -214,7 +214,13 @@ Returns a human-readable location name for the given coordinates (via LocationIQ
 
 - **Response (200):** LocationIQ reverse geocoding JSON
 - **Response (204 — No Content):** LocationIQ returned no address for the coord (ocean, undeveloped area). The client's `reverseGeocode` service resolves this to `null` and the caller falls back to displaying lat/lon. Pre-v2.16.5 this was a 500 — switched to 204 so devtools no longer logs it as an error on accidental ocean-clicks.
-- **Errors:** HTTP 400 for missing/invalid `lat`/`lon` (range-checked); HTTP 503 when `reverseGeoApiKey` is not configured; HTTP 500 when settings can't be read or on any other upstream failure
+- **Errors:** HTTP 400 for missing/invalid `lat`/`lon` (range-checked); HTTP 503 when `reverseGeoApiKey` is not configured; HTTP 500 when settings can't be read. A failed LocationIQ call is answered by its class, so that the page knows whether asking again can help (until 2026-11 every failure but a 404 was a 500):
+  - **429** when LocationIQ rate-limits the key, with a `Retry-After` header (seconds) when its message names the limit that was hit: `1` for `Rate Limited Second`, `60` for `Rate Limited Minute`, `3600` for `Rate Limited Day` (LocationIQ does not publish when the daily quota resets; an hour keeps the page to 24 tries a day while it lasts). A 429 with any other message carries no `Retry-After`. The free plan allows 2 requests a second, 60 a minute and 5 000 a day for the key, shared by every station that uses it.
+  - **The 4xx LocationIQ sent** for any other refusal — 400 `Invalid Request`, 401 `Invalid key` / `Key not active`, 403 `Access restricted` / `Service not enabled`: the same request would get the same answer.
+  - **500** for the rest: a LocationIQ 5xx, a timeout (10 s), a network error.
+
+  The body is the fixed string `"Reverse geocoding failed"` in each case. The proxy makes one LocationIQ call per request: it never retries by itself and keeps no cache.
+- **Client retry:** the page asks once per place and, after a failure, asks again when that can help: no HTTP answer (network error, or its own 15 s timeout), a 429 (LocationIQ's or this server's rate limiter) or a 5xx — never another 4xx. Each wait is drawn at random between a base and three times that base, so stations that failed in the same second do not ask again in the same second; the bases are 3 s, 10 s, 30 s, 2 min and 5 min, then 15 min for as long as the lookup keeps failing (about 48 requests a day from a station whose lookup fails all day). A wait is never shorter than the answer's `Retry-After`, read up to one hour. A change of place or of key cancels the pending retry. While it waits, the page shows the coordinates. Rules and reasons: `client/src/ui/placeLookup.js`.
 
 ---
 

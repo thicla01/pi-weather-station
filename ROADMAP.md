@@ -675,6 +675,11 @@ Also left:
 - **`docs/screenshots`**: the 7" ones (`v3-pi7-day`, `v3-pi7-nightred`) still show the grid layout the 7" left in PR 455.
 - **The design system still draws the 7" as the grid layout** (`design-system/ui_kits/screens/pi-7in-*`, `design-system/readme.md`): the overlay layout of PR 455 has no anatomy yet.
 
+### 📋 Place-name lookup: what the retry leaves open (2026-11)
+A failed lookup is now asked again (`client/src/ui/placeLookup.js`, see the CHANGELOG). Two things it does not change, neither urgent on a key that allows 5 000 requests a day:
+- **Every visit to a place asks LocationIQ again.** The page remembers only the last place it resolved, and the proxy keeps no cache, so each hop between two Places, each page load and each remote viewer costs one call. A small cache in the proxy, keyed by coordinates, would remove them. Two limits to know before building it: LocationIQ's free-plan terms cap the caching of a request and its answer at 48 hours (pricing FAQ and terms of service, read 2026-11-30), and a memory cache is empty after the server restart that precedes a fleet relaunch, so it would not have prevented the 2026-11-29 failures.
+- **Fast taps on the map each start a lookup.** The reverse-geo effect runs on every change of position, without a debounce, and a superseded lookup's request is ignored but not aborted. Three taps within a second from one station can hit the key's 2 requests a second by themselves. The retry now repairs the name; each superseded lookup still costs a call.
+
 ## Perspective
 
 The three items I would prioritize above all others if returning to this project:
