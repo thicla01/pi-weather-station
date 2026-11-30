@@ -404,6 +404,51 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   mounted. The in-app updater applies it.
 
 ### Changed (dependency maintenance, 2026-11)
+- **Dependency maintenance, 2026-11-29, second batch.** Three Dependabot PRs from the weekly run,
+  merged the same evening as the batch below; no application code touched, **client bundle rebuilt**
+  (two files this time). Each PR was verified on master `c45e2d65` in a throwaway tree, one PR per
+  stage, then the three together.
+  - **Server (PR #458):** `@anthropic-ai/sdk` 1.8.0 → 1.12.0, `express-rate-limit` 8.7.4 → 8.7.5.
+    Against a local fake Anthropic server, the summary request and the way errors 400, 401, 429,
+    500 and 529 surface are identical to 1.8.0, under Node 24 and under Node 22 (the kiosks run
+    22.23 or 24.22; the SDK loads on the first Claude call, so neither CI nor `npm test` loads it).
+    Requiring the SDK costs the same (about 180 ms and 32 MB on the Mac, Node 22).
+    express-rate-limit 8.7.5 reads its options from a prototype-less object, a guard against
+    prototype pollution; rate-limit keys are identical, and so are the status, body and headers of
+    the 429 that the 121st request of a minute gets. Four real Claude calls answered 200.
+  - **Client, build tools (PR #459):** `webpack` 5.112.2 → 5.113.0, `autoprefixer` 10.6.2 → 10.7.0,
+    `postcss-preset-env` 11.6.2 → 11.6.3, `postcss-loader` 8.2.1 → 8.2.2, `eslint-plugin-jsdoc`
+    65.4.8 → 65.5.2; the lockfile also moves `browserslist` and `caniuse-lite`. Lint stays at
+    0 errors / 0 warnings with an identical resolved configuration (153 rules on), and a file with
+    23 known violations reports the same messages. The emitted CSS is identical, and the newer
+    browser targets (35 → 39 entries) leave Babel's output unchanged. **The bundle still changes,
+    through webpack's own runtime:** seven statements in `bundle.min.js` (+7 bytes) and the chunk
+    wrapper of `810.bundle.min.js` (+57 bytes: the chunk array is now guarded by `Array.isArray`).
+    All are equivalent rewrites. One moves the initialisation call of the `react-dom` entry later,
+    with no effect: `react-dom/client` already evaluates that module first, so only the order of
+    the scheduler and `react-dom` swaps. A popover rendered through a portal was checked in a
+    browser. No new syntax class enters the bundle.
+  - **Client, runtime (PR #460):** `i18next` 27.1.2 → 27.2.4, `react-i18next` 18.0.1 → 18.0.3,
+    `i18next-browser-languagedetector` 8.3.0 → 8.3.1, `@babel/core` 8.1.2 → 8.1.3. Babel alone
+    leaves the bundle byte-identical, so the React Compiler's output is unchanged; the +1 726 bytes
+    are the three i18n packages. Every `t()` result and plural form is unchanged in EN, FR and ES
+    (434 leaves each). Language resolution is unchanged too: with the app's own init options, 15
+    stored or browser languages with a region or odd casing (`fr-CA`, `en-US`, `es-419`, `FR`, an
+    unsupported or malformed stored value) resolve, translate and write the `i18nextLng` key back
+    identically on both versions. **Security:** 27.2.4 includes 27.1.3, the fix for
+    GHSA-q76c-gcvw-89x9 noted in earlier entries.
+  - **Rebuilt `client/dist`:** `bundle.min.js` 1 882 250 → 1 883 983 bytes (+1 733) and
+    `810.bundle.min.js` 4 918 → 4 975 bytes; the LICENSE file, `index.html`, fonts and icons are
+    byte-identical, and the file set is the same. Built with Node 24 on master after the three
+    merges (`8adc8e53`, the exact tree verified), from an emptied `client/dist`: byte-identical to
+    the combined build that was smoke-tested in a browser at the desktop layout (no console error,
+    every request 200 or 204, the deferred stylesheet chunk loaded, a real AI summary, live
+    FR → ES switch, a stored language kept across a reload, a profile with no stored language
+    following the browser, the 5-day tab). The Pi layouts were not loaded in that test. Server
+    tests 1478/1478.
+  - **Rollout:** server dependencies changed, so each Pi needs the in-app updater (it runs
+    `npm ci --omit=dev`). Both bundle files changed, so a kiosk shows the new page only after a
+    relaunch.
 - **Dependency maintenance, 2026-11-29.** Five Dependabot PRs, no application code touched, **client
   bundle rebuilt**. #451-#454 were verified on master `33f4da65` in a throwaway tree, one PR per
   stage, then built together; after the first three merges, the rebased #454 and the new #456 were
