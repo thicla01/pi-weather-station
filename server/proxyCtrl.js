@@ -503,8 +503,8 @@ function smoothCurrentPayload(payload, lat, lon) {
 // 500. The page could not tell a rate limit that clears within a second from
 // a key LocationIQ will never accept, and it retried neither: one failed
 // request left the hero on raw coordinates until the kiosk was relaunched
-// (seen 2026-11-29: ten kiosks relaunched within 5 s on one shared key, two
-// answered `Rate Limited Second`). The page now asks again
+// (seen 2026-11-29: ten kiosks relaunched within 5 s, several of them on the
+// same key, two answered `Rate Limited Second`). The page now asks again
 // (client/src/ui/placeLookup.js) and has to know when that can help:
 //
 //   - a 429 goes through as a 429, with a Retry-After when LocationIQ's

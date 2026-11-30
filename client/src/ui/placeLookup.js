@@ -5,10 +5,11 @@
 // change of position or of API key. Until 2026-11 a failed request ended
 // there. The hero fell back to raw coordinates and stayed on them until the
 // next change of place or the next page load. Seen on the fleet on
-// 2026-11-29: ten kiosks relaunched within 5 s, all on one LocationIQ key
-// (2 requests a second on the free plan). Two were answered 429
-// `Rate Limited Second` and showed `45.50884, -73.58781` instead of their
-// city until they were relaunched again.
+// 2026-11-29: ten kiosks relaunched within 5 s, several of them on the same
+// LocationIQ key (on the free plan a key gets 2 requests a second, however
+// many kiosks use it). Two were answered 429 `Rate Limited Second` and
+// showed `45.50884, -73.58781` instead of their city until they were
+// relaunched again.
 //
 // The rules:
 //
@@ -20,8 +21,8 @@
 //   2. Every wait is drawn at random between its base and three times its
 //      base (PLACE_RETRY_JITTER). The draw matters more than the length:
 //      kiosks that fail in the same second must not ask again in the same
-//      second. The first window, 3 to 9 s, is 6 s wide: ten kiosks spread
-//      over it stay under 2 requests a second on average.
+//      second. The first window, 3 to 9 s, is 6 s wide: even ten kiosks on
+//      one key, spread over it, stay under 2 requests a second on average.
 //
 //   3. The bases grow: 3 s, 10 s, 30 s, 2 min, 5 min, then
 //      PLACE_STEADY_RETRY_BASE_MS (15 min) for as long as the lookup keeps

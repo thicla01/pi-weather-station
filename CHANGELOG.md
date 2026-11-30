@@ -602,21 +602,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **The place name comes back by itself after a failed lookup.** The page asks LocationIQ for the
   name of a place once per place, and one failed request ended there: the hero showed raw
   coordinates until the next change of place or the next page load. Seen on the fleet on
-  2026-11-29: ten kiosks relaunched within 5 s, all on one LocationIQ key, whose free plan allows
-  2 requests a second for the key, not per kiosk. Two were answered 429 `Rate Limited Second` and
-  showed `45.50884, -73.58781` instead of `MONTREAL, CANADA` until they were relaunched again. Now
-  the page shows the coordinates while it waits, and asks again when asking again can help: after
-  a failure with no HTTP answer (network error, timeout), a 429 or a 5xx. It never asks again
-  after another 4xx: a refused key or request would be refused again. Each wait is drawn at random
-  between a base and three times that base, so kiosks that failed in the same second do not ask
-  again in the same second; over the first window, 3 to 9 s, ten kiosks come back at under 2
-  requests a second on average. The bases grow: 3 s, 10 s, 30 s, 2 min, 5 min, then 15 min for as
-  long as the lookup keeps failing. It does not give up after a fixed number of tries, on
-  purpose: no poller stands behind this lookup, so an outage that outlasted the tries would leave
-  the coordinates on screen until someone relaunched the kiosk. The cost is about 48 requests a
-  day from a kiosk whose lookup fails all day (`PLACE_STEADY_RETRY_BASE_MS`). A change of place or
-  of key cancels the pending retry and starts a new series. The request also has a 15 s timeout
-  now, so one that never settles fails and is asked again.
+  2026-11-29: ten kiosks relaunched within 5 s, several of them on the same LocationIQ key. The
+  free plan allows 2 requests a second for a key, not per kiosk. Two kiosks were answered 429
+  `Rate Limited Second` and showed `45.50884, -73.58781` instead of `MONTREAL, CANADA` until they
+  were relaunched again. Now the page shows the coordinates while it waits, and asks again when
+  asking again can help: after a failure with no HTTP answer (network error, timeout), a 429 or a
+  5xx. It never asks again after another 4xx: a refused key or request would be refused again.
+  Each wait is drawn at random between a base and three times that base, so kiosks that failed in
+  the same second do not ask again in the same second; over the first window, 3 to 9 s, even ten
+  kiosks on one key would come back at under 2 requests a second on average. The bases grow: 3 s,
+  10 s, 30 s, 2 min, 5 min, then 15 min for as long as the lookup keeps failing. It does not give
+  up after a fixed number of tries, on purpose: no poller stands behind this lookup, so an outage
+  that outlasted the tries would leave the coordinates on screen until someone relaunched the
+  kiosk. The cost is about 48 requests a day from a kiosk whose lookup fails all day
+  (`PLACE_STEADY_RETRY_BASE_MS`). A change of place or of key cancels the pending retry and starts
+  a new series. The request also has a 15 s timeout now, so one that never settles fails and is
+  asked again.
   So that the page can tell these failures apart, `GET /api/reverse-geocode` no longer turns
   every LocationIQ failure into a 500. A 429 leaves as a 429, with a `Retry-After` when
   LocationIQ's message names the limit: 1 s for the per-second limit, 60 s for the per-minute

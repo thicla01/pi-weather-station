@@ -3,10 +3,11 @@
 // are asked again and when, `client/src/services/reverseGeocode.js` makes
 // the request, and AppContext's reverse-geo effect wires the two.
 //
-// History (2026-11-29): ten kiosks relaunched within 5 s on one LocationIQ
-// key (2 requests a second). Two were answered 429 `Rate Limited Second`,
-// and showed raw coordinates instead of their city until they were
-// relaunched again: a failed lookup was never asked again.
+// History (2026-11-29): ten kiosks relaunched within 5 s, several of them on
+// the same LocationIQ key (2 requests a second for a key). Two were answered
+// 429 `Rate Limited Second`, and showed raw coordinates instead of their
+// city until they were relaunched again: a failed lookup was never asked
+// again.
 //
 // The lookup takes its request, callbacks, random draw and timers as
 // arguments, so every path runs here without React, a clock or a network.
@@ -206,10 +207,11 @@ test("placeRetryDelayMs: a Retry-After shorter than the base, or none, changes n
   assert.equal(placeRetryDelayMs(0, 0), 3 * SECOND);
 });
 
-test("the first window fits a fleet of ten on LocationIQ's 2 requests a second", () => {
-  // Ten kiosks that failed in the same second need 5 s of spread to come
-  // back at 2 requests a second or less on average. The first window is
-  // two bases wide, and starts after the per-second limit has cleared.
+test("the first window fits ten kiosks on one key at LocationIQ's 2 requests a second", () => {
+  // Sized for ten kiosks on one key: if they fail in the same second, they
+  // need 5 s of spread to come back at 2 requests a second or less on
+  // average. The first window is two bases wide, and starts after the
+  // per-second limit has cleared.
   const KIOSKS = 10;
   const REQUESTS_PER_SECOND = 2;
   const width = PLACE_RETRY_BASE_DELAYS_MS[0] * PLACE_RETRY_JITTER;
