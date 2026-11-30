@@ -599,6 +599,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     `npm ci --omit=dev`); a bare `git pull` is not enough.
 
 ### Fixed
+- **The place name comes back by itself after a failed lookup.** The page asks LocationIQ for the
+  name of a place once per place, and one failed request ended there: the hero showed raw
+  coordinates until the next change of place or the next page load. Seen on the fleet on
+  2026-11-29: ten kiosks relaunched within 5 s, all on one LocationIQ key, whose free plan allows
+  2 requests a second for the key, not per kiosk. Two were answered 429 `Rate Limited Second` and
+  showed `45.50884, -73.58781` instead of `MONTREAL, CANADA` until they were relaunched again. Now
+  the page shows the coordinates while it waits, and asks again when asking again can help: after
+  a failure with no HTTP answer (network error, timeout), a 429 or a 5xx. It never asks again
+  after another 4xx: a refused key or request would be refused again. Each wait is drawn at random
+  between a base and three times that base, so kiosks that failed in the same second do not ask
+  again in the same second; over the first window, 3 to 9 s, ten kiosks come back at under 2
+  requests a second on average. The bases grow: 3 s, 10 s, 30 s, 2 min, 5 min, then 15 min for as
+  long as the lookup keeps failing. It does not give up after a fixed number of tries, on
+  purpose: no poller stands behind this lookup, so an outage that outlasted the tries would leave
+  the coordinates on screen until someone relaunched the kiosk. The cost is about 48 requests a
+  day from a kiosk whose lookup fails all day (`PLACE_STEADY_RETRY_BASE_MS`). A change of place or
+  of key cancels the pending retry and starts a new series. The request also has a 15 s timeout
+  now, so one that never settles fails and is asked again.
+  So that the page can tell these failures apart, `GET /api/reverse-geocode` no longer turns
+  every LocationIQ failure into a 500. A 429 leaves as a 429, with a `Retry-After` when
+  LocationIQ's message names the limit: 1 s for the per-second limit, 60 s for the per-minute
+  one, 1 h for the daily quota (LocationIQ does not publish its reset time). Any other 4xx leaves
+  as it is, and the rest as a 500. The page never waits less than that `Retry-After`. The proxy
+  does not retry by itself: the page has to anyway, and a second retry layer would double the
+  calls at the moment the key is saturated. It keeps no cache either: the server restart that
+  precedes a fleet relaunch would have emptied it (ROADMAP, "Place-name lookup"). One visible
+  side effect: LocationIQ counts as a critical service for the health chip, and each retry is a
+  recorded call, so two failed tries in a row with no success in the last 35 minutes turn the
+  chip red until a try succeeds. Before, the single failure was never repeated and stayed out of
+  sight. The rules are in `client/src/ui/placeLookup.js` (I/O injected); `test/placeLookup.test.js`
+  and `test/reverseGeocodeProxy.test.js` run every path without React or a network.
 - **A failed sun-times refresh no longer blanks the sun times, and is tried again within minutes.**
   The page asks for sunrise and sunset with its hourly poller. Any failure erased the values it
   had, and the next try came an hour later. Without sun times the automatic dark mode does nothing

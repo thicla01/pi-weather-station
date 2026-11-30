@@ -112,6 +112,11 @@ server/index.js  ─── entry point, routes, middleware, HTTPS server
     │                        on SIGTERM/SIGINT; expired entries kept 24 h
     │                        for stale-on-error fallback; pruned to ≤ 512
     │                        entries on the same 5-min pass).
+    │                        Reverse geocoding has no cache and no retry
+    │                        here: a failed LocationIQ call leaves by class
+    │                        (429 with a Retry-After, any other 4xx as it
+    │                        is, the rest 500) and the page decides whether
+    │                        to ask again (ui/placeLookup.js).
     │                        Cache TTLs: 15 min current / 30 min hourly / 6 h daily.
     │
     ├── aiSummaryCtrl.js     Builds a prompt from cached weather data plus
@@ -630,6 +635,9 @@ boot
       → arms the staggered 10 min / 1 h / 24 h pollers
   → AppContext reverse-geo effect (gated on `mapGeo && reverseGeoApiKey`)
       → GET /api/reverse-geocode → `reverseGeoResult` (rendered by LocationName)
+      A failed lookup shows the coordinates and is asked again by
+      ui/placeLookup.js (no HTTP answer, 429 or 5xx; never another 4xx), after
+      growing waits drawn at random, until an answer arrives or the place changes
   → ambient/AiSummaryInline mounts (LayoutMobile / LayoutDesktop)
       → GET /api/weather-summary (if Anthropic key present)
       On LayoutPi the summary is not inline: ambient/AiView requests it only while
@@ -928,7 +936,7 @@ cd ~/pi-weather-station && git pull && bash deploy/install.sh
 
 **Decision:** The systemd service has an `ExecStartPre` that blocks until `getent hosts <external-host>` succeeds (or 60 s elapses).
 
-**Rationale:** On cold boot, the user session can come up before the network stack is fully usable. The first wave of outbound HTTP from Node would otherwise fail with `ENOTFOUND`/`EAI_AGAIN`, leaving non-retrying components (sunrise/sunset, reverse geocoding) blank in the kiosk until the next page load.
+**Rationale:** On cold boot, the user session can come up before the network stack is fully usable. The first wave of outbound HTTP from Node would otherwise fail with `ENOTFOUND`/`EAI_AGAIN`, leaving the components that did not retry at the time (sunrise/sunset, reverse geocoding) blank in the kiosk until the next page load. Both ask again by themselves since 2026-11 (`ui/sunTimes.js`, `ui/placeLookup.js`); the wait still spares the first wave of requests a certain failure.
 
 **Consequences:** Adds a few seconds to startup time. Worth it for a clean cold-boot experience. Combined with `dns.setDefaultResultOrder("ipv4first")` to absorb networks that advertise broken IPv6 routes.
 

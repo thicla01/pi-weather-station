@@ -12,6 +12,7 @@ import useIdleDetection from "~/hooks/useIdleDetection";
 import useFavoriteLocations from "~/hooks/useFavoriteLocations";
 import { useSunTimes } from "~/hooks/useSunTimes";
 import { placeLabelFromAddress } from "~/ui/placeLabel";
+import { startPlaceLookup } from "~/ui/placeLookup";
 import { START_ZOOM_STORAGE_KEY, DEFAULT_START_ZOOM } from "~/ui/startMapZoom";
 import axios from "axios";
 import tzlookup from "tz-lookup";
@@ -366,15 +367,18 @@ function AppStateProvider({ children }) {
   // Hoisted from `LocationName` so a second consumer
   // (`LocationDetailsPopover` on the v3 ambient hero) reads from the
   // same source without duplicating the fetch. The underlying service
-  // caches by coord pair so re-pointing the marker at a previously
-  // seen location is free.
+  // remembers the last place it resolved, so re-pointing the marker at
+  // that same place is free.
   //
   // Three states the consumers care about:
   //   `undefined` — initial / fetch in-flight (no settle yet for the
   //                 current mapGeo). Consumers wait.
   //   `null`      — settled with no usable address: no mapGeo, no
   //                 API key, 204 (ocean), or upstream failure.
-  //                 Consumers fall back to lat/lon.
+  //                 Consumers fall back to lat/lon. After a failure
+  //                 worth retrying the lookup is asked again
+  //                 (ui/placeLookup.js), so this `null` becomes the
+  //                 object below without a change of place.
   //   object      — the LocationIQ payload (with `.address`).
   //
   // Initial state is undefined so LocationName doesn't briefly flash
@@ -426,10 +430,17 @@ function AppStateProvider({ children }) {
       // No fetch possible — the derived value below already reads null.
       return undefined;
     }
-    let cancelled = false;
-    reverseGeocode({ lat: mapGeo.latitude, lon: mapGeo.longitude })
-      .then((res) => {
-        if (cancelled) return;
+    // A failed lookup shows the coordinates (null) and is asked again when
+    // asking again can help: no answer, a 429, a 5xx, never another 4xx. The
+    // waits grow and are drawn at random, so kiosks that failed together do
+    // not ask again together; rules and reasons are in ui/placeLookup.js.
+    // Before, one failure left the coordinates on screen until the next
+    // change of place or page load. startPlaceLookup returns the function
+    // that stops it, and the effect returns that as its cleanup: no pending
+    // retry and no late answer outlives a change of place or of key.
+    return startPlaceLookup({
+      lookup: () => reverseGeocode({ lat: mapGeo.latitude, lon: mapGeo.longitude }),
+      onResult: (res) => {
         setReverseGeoRaw(res || null);
         // Capture the home name on the first result that describes home.
         const home = browserGeoRef.current;
@@ -443,9 +454,9 @@ function AppStateProvider({ children }) {
             setHomeLabel(label);
           }
         }
-      })
-      .catch(() => { if (!cancelled) setReverseGeoRaw(null); });
-    return () => { cancelled = true; };
+      },
+      onFailure: () => setReverseGeoRaw(null),
+    });
   }, [mapGeo, reverseGeoApiKey]);
   const reverseGeoResult = (!mapGeo || !reverseGeoApiKey) ? null : reverseGeoRaw;
 
