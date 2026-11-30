@@ -248,10 +248,11 @@ test("a failure's answer never carries the key or the upstream URL", async () =>
   const leaky = locationIqError(429, "Rate Limited Second");
   leaky.config = { url: `https://us1.locationiq.com/v1/reverse.php?key=${TEST_KEY}&lat=1&lon=2&format=json` };
   const sent = await callProxy({ upstream: async () => { throw leaky; } });
-  const answer = JSON.stringify({ body: sent.body, headers: sent.headers });
-  assert.ok(!answer.includes(TEST_KEY));
-  assert.ok(!answer.includes("locationiq.com"));
-  assert.deepEqual(Object.keys(sent.headers), ["retry-after"]);
+  // The whole answer is one fixed string and one header, compared exactly:
+  // nothing of the error can ride along.
+  assert.equal(sent.status, 429);
+  assert.equal(sent.body, "Reverse geocoding failed");
+  assert.deepEqual(sent.headers, { "retry-after": "1" });
 });
 
 test("requests the proxy refuses itself never reach LocationIQ", async () => {
