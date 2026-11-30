@@ -404,6 +404,58 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   mounted. The in-app updater applies it.
 
 ### Changed (dependency maintenance, 2026-11)
+- **Dependency maintenance, 2026-11-29.** Five Dependabot PRs, no application code touched, **client
+  bundle rebuilt**. #451-#454 were verified on master `33f4da65` in a throwaway tree, one PR per
+  stage, then built together; after the first three merges, the rebased #454 and the new #456 were
+  verified again on master `86d05f2a`, which itself rebuilt the expected intermediate bundle byte
+  for byte.
+  - **Server (PR #452):** `@anthropic-ai/sdk` 1.6.0 → 1.8.0, `axios` 1.21.0 → 1.21.1,
+    `express-rate-limit` 8.7.3 → 8.7.4. Against a local fake Anthropic server
+    (`ANTHROPIC_BASE_URL`), the summary request is byte-identical apart from the SDK's version
+    headers (same `Authorization: Bearer`, API version `2026-10-21`, same body), and errors 400,
+    401, 429, 500 and 529 surface the same way (status, error class, logged message, one retry on
+    429/500/529). Rate-limit keys are identical for IPv4, IPv4-mapped, IPv6 (/56) and NAT64;
+    `nwsZones`' `maxRedirects: 0` still refuses a 302 without contacting the target. Three real
+    Claude calls answered 200.
+  - **Client, dev tree (PR #451):** `eslint-plugin-jsdoc` 65.4.5 → 65.4.8, `postcss` 8.5.32 →
+    8.5.33. Bundle byte-identical, lint 0 errors / 0 warnings.
+  - **Client, build and runtime (PR #453):** `@babel/core` 8.1.0 → 8.1.2, `axios` 1.21.0 → 1.21.1,
+    `i18next` 27.0.1 → 27.1.2. Babel alone leaves the bundle byte-identical, so the React
+    Compiler's output is unchanged; the bundle change is axios and i18next. Every `t()` result is
+    unchanged in EN, FR and ES (434 leaves each); the only plural difference is at a count of
+    1 000 000, where FR and ES now get their own text instead of the English fallback.
+    **Security note:** 27.1.2 is still below 27.1.3, the fix for GHSA-q76c-gcvw-89x9, which the
+    app cannot reach (see the 2026-11-16 entry); 27.1.3 was still inside Dependabot's 7-day
+    cooldown when the PR opened and should follow with the next weekly run.
+  - **Client, runtime (PR #454, major):** `debounce` 3.0.0 → 4.0.0. Its one call site is the map
+    click handler in `WeatherMap` (`debounce(handleMapClick, 200)`), which never calls `clear`,
+    `flush` or `trigger`; one tap still runs the handler once. The bundle change is the debounce
+    function alone, and it brings the bundle's first `??=` (ES2021: Chromium 85, Firefox 79,
+    Safari 14), where `?.` was already used about 500 times. #454 conflicted with #453 (adjacent
+    lines in `client/package.json`); Dependabot rebased it after #453 merged, and the rebased
+    commit is line for line the one verified. debounce 4 declares `engines.node` `>=22.2`, which
+    only concerns installing the client's dependencies (CI, development machines), never a Pi.
+  - **Security (PR #456, client dev tree, lockfile only):** `minimatch` 10.2.6 → 11.0.9 under
+    `@typescript-eslint/typescript-estree`, with the `@typescript-eslint` packages 8.72.2 →
+    8.74.0, `brace-expansion` 5.0.13 → 5.1.0 and the new `@isaacs/nonrecursive-glob-match` 1.1.0.
+    Closes Dependabot alert #83 (GHSA-g3hv-75wg-m249, medium, minimatch below 11.0.1), reached only
+    through `eslint-plugin-jsdoc` at lint time. The fixed minimatch became reachable with
+    typescript-eslint 8.73.0 (2026-11-16); Dependabot opened the PR a minute after #451 merged. The
+    auto-merge workflow left it for review, as designed, because minimatch moves a major. Bundle
+    byte-identical; lint 0 / 0 on the same 125 files, and a file with 23 known violations (jsdoc,
+    react, react-hooks including the compiler rules, eslint-comments, core rules) reports the same
+    messages before and after, so the rules still fire.
+  - **Rebuilt `client/dist`:** `bundle.min.js` 1 881 361 → 1 882 250 bytes (+889); its LICENSE
+    file, the deferred stylesheet chunk, `index.html`, fonts and icons are byte-identical. Built
+    with Node 24 on master after the five merges (`be552f57`, the exact tree verified), from an
+    emptied `client/dist`: byte-identical to the combined build that was smoke-tested in a browser
+    (no console error, the deferred stylesheet chunk served 200, a real AI summary, the 5-day tab,
+    one map tap = one handler run, live FR → EN → FR switch, desktop layout). One sun-times request
+    returned 500 during that test because sunrise-sunset.org did not answer within the 10 s
+    timeout; replayed three times through axios 1.21.1, it answered 200 in about 0.1 s, and the
+    page recovered through its own retry. Server tests 1478/1478.
+  - **Rollout:** server dependencies changed, so each Pi needs the in-app updater (it runs
+    `npm ci --omit=dev`); kiosks pick up the new bundle on their next reload.
 - **Anthropic SDK 1.x, 2026-11-16 (PR #439, major).** `@anthropic-ai/sdk` 0.131.0 → 1.6.0, merged
   after the five PRs below; no application code touched, client bundle untouched. What changes on
   the wire: the SDK sends API version `2026-10-21` instead of `2023-06-01`, and the key as
