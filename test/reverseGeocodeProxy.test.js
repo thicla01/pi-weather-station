@@ -2,12 +2,13 @@
 // (server/proxyCtrl.js: `reverseGeoFailure` and the GET /api/reverse-geocode
 // handler).
 //
-// History (2026-11-29): ten kiosks relaunched within 5 s on one LocationIQ
-// key; two were answered 429 `Rate Limited Second`. The proxy turned every
-// failure but a 404 into a bare 500, so the page could not tell a rate limit
-// that clears in a second from a refused key. It now passes the class of
-// the failure on, which is what lets the page retry the first and not the
-// second (client/src/ui/placeLookup.js, test/placeLookup.test.js).
+// History (2026-11-29): ten kiosks relaunched within 5 s, several of them on
+// the same LocationIQ key; two were answered 429 `Rate Limited Second`. The
+// proxy turned every failure but a 404 into a bare 500, so the page could
+// not tell a rate limit that clears in a second from a refused key. It now
+// passes the class of the failure on, which is what lets the page retry the
+// first and not the second (client/src/ui/placeLookup.js,
+// test/placeLookup.test.js).
 //
 // The handler is called with a hand-built req / res (not the Express route
 // or its rate limiter). No call leaves the machine: axios.get is mocked in
