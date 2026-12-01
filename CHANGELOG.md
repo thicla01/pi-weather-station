@@ -8,6 +8,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- **Kiosk-performance rules, written down (developer documentation; nothing changes on a kiosk).**
+  The measurements of October–November 2026 on a Pi 4 and a Pi 3B with the 7" panel, and the
+  incidents before them, had left their lessons scattered: in CHANGELOG and ROADMAP entries, in
+  tests that mostly cover the 7" overlay shell, and outside the repository. CLAUDE.md gains a
+  "Kiosk performance" section with eight rules, and
+  [`docs/performance-rules.md`](docs/performance-rules.md) gives every rule's figures, scope and
+  sources by area, with a list for a new application on the same Pis. The ban on `infinite`
+  animations, pinned until now for the overlay shell's stylesheets only, now covers all of
+  `client/src`: new `test/infiniteAnimationGuard.test.js` (stylesheets, inline styles, `iterations:
+  Infinity`, SVG `indefinite`; the two spinners shown while a request runs are listed by name and
+  count). Surfaces that still depart from the rules are listed in ROADMAP › Technical debt (not
+  exhaustively; none is measured where it still runs).
 - **Maintainer tool: `tools/check-kiosk-localstorage.py` checks a kiosk's localStorage after a
   power cut.** A power cut can tear the leveldb journal that holds the kiosk's per-device
   preferences; Chromium then drops every later write at each start (ROADMAP, "Kiosk preferences in
