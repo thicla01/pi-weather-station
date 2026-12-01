@@ -98,12 +98,26 @@ const JS_LITERAL_OR_COMMENT =
 const stripJsComments = (code) => code.replace(JS_LITERAL_OR_COMMENT, (match, literal) => literal ?? "");
 
 /**
- * Remove HTML comments, then CSS comments (for inline `<style>` blocks).
+ * Remove HTML comments, then CSS comments (for inline `<style>` blocks). A
+ * plain scan rather than a `<!--…-->` regex replace, which CodeQL reads as an
+ * incomplete HTML sanitizer (js/incomplete-multi-character-sanitization) —
+ * this only feeds a word count. An unclosed `<!--` is kept, so whatever
+ * follows it is still counted (a loud failure, never a hidden occurrence).
  *
  * @param {string} html raw document
  * @returns {string} the document without its comments
  */
-const stripHtmlComments = (html) => stripCssComments(html.replace(/<!--[\s\S]*?-->/g, ""));
+const stripHtmlComments = (html) => {
+  let out = "";
+  let from = 0;
+  for (;;) {
+    const open = html.indexOf("<!--", from);
+    const close = open === -1 ? -1 : html.indexOf("-->", open + 4);
+    if (close === -1) return stripCssComments(out + html.slice(from));
+    out += html.slice(from, open);
+    from = close + 3;
+  }
+};
 
 const CSS_PATTERNS = [/\binfinite\b/g];
 const JS_PATTERNS = [/\binfinite\b/g, /\biterations\s*:\s*(?:Infinity|Number\.POSITIVE_INFINITY)\b/g, /\bindefinite\b/g];
