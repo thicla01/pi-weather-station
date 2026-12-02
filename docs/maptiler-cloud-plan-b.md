@@ -137,7 +137,7 @@ The maintainer's 20-character free-tier key was tested live against the
 three services we'd potentially want. Results:
 
 **IP geolocation** (`/geolocation/ip.json`)
-- Coordinates returned for the test caller: 45.50884 / -73.58781
+- Coordinates returned for the test caller: a city-level point
   (Montréal — same accuracy as ipapi.co, no degradation)
 - `timezone` field returned directly (`America/Toronto`) — confirms we
   could remove the client-side `tz-lookup` dependency if we switched
