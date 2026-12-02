@@ -9,9 +9,9 @@
 //
 // Why "closest wins" instead of strict source priority: the previous
 // "first non-null wins" rule produced an effect-edge bug —
-// Sainte-Victoire-de-Sorel sat right at the 50 km cap of the
+// a kiosk off the island sat right at the 50 km cap of the
 // Montreal source and got tagged with a station 50 km away while
-// the RSQAQ network had Saint-Joseph-de-Sorel at 8 km. Distance is
+// the RSQAQ network had a station 8 km away. Distance is
 // the real measure of relevance, so the orchestrator now compares
 // stationDistanceKm across whatever the cheap sources return. The
 // US/Canada border is handled naturally by the same rule: a kiosk

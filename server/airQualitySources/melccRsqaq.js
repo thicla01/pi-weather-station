@@ -8,7 +8,7 @@
 //
 // Coverage: every Quebec station EXCEPT those on the island of
 // Montreal — those live in a separate municipal feed (see
-// `melccMtl.js`). For Quebec city, Sorel, Saguenay, Sherbrooke etc.
+// `melccMtl.js`). For Quebec city, Saguenay, Sherbrooke etc.
 // this source returns real observations rather than ECCC's
 // twice-daily forecasts (which is what the previous fallback chain
 // was forced to settle for).

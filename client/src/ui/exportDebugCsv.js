@@ -57,7 +57,7 @@ const MS_PER_SECOND = 1000;
  *     spreadsheet apps render them as text instead of evaluating
  *     them (CSV formula injection, OWASP). `=`, `@`, tab and CR
  *     always trigger; `+`/`-` only when the cell is NOT a plain
- *     number, so negative coordinates (`-73.076935`) keep importing
+ *     number, so negative coordinates (`-12.345678`) keep importing
  *     as numbers. Defence in depth: the one attacker-influenced
  *     column (remote-client IP) already shows the non-spoofable
  *     socket peer since #204, but every future field stays covered.
