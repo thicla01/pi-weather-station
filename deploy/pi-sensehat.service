@@ -6,6 +6,19 @@ Wants=network-online.target
 # Do not fail if pi-weather-server is not installed (e.g. on a standalone Pi).
 # Remove the line below if both services are always on the same machine.
 PartOf=pi-weather-server.service
+# No start limit, on purpose (maintainer decision, 2026-12-01): with
+# Restart=on-failure below, a failing display is started again 15 s after
+# each failure, for as long as it fails. A cap would leave the matrix dark
+# until someone intervenes, even after a failure that could clear by
+# itself; retrying costs one Python start every 15 s while it fails (the
+# HAT removed, say). The 0 also lifts systemd's default limit (5 starts
+# in 10 s) from the other starts, which count too: a restart of the
+# server restarts this unit (PartOf= above), and so does a display-mode
+# switch.
+# Start-limit keys go here, under [Unit]: under [Service] systemd ignores
+# StartLimitIntervalSec= (test/systemdUnits.test.js).
+# Check status with: journalctl --user -u pi-sensehat -n 20
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -13,11 +26,6 @@ WorkingDirectory=%h/pi-weather-station
 ExecStart=/usr/bin/python3 %h/pi-weather-station/tools/sensehat_weather.py
 Restart=on-failure
 RestartSec=15
-# After 3 consecutive failures within 2 minutes, stop retrying.
-# This prevents a tight restart loop when the HAT is not physically present.
-# Check status with: journalctl --user -u pi-sensehat -n 20
-StartLimitIntervalSec=120
-StartLimitBurst=3
 # Flush Python print/log output immediately (no buffering).
 Environment=PYTHONUNBUFFERED=1
 

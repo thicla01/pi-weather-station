@@ -4,6 +4,17 @@ Description=Pi Weather Station — Sense HAT Clock Display
 # from the system clock alone; it polls /api/sensehat only for the
 # gov-alert override and degrades gracefully when the server is down.
 After=network.target
+# No start limit, on purpose (maintainer decision, 2026-12-01; same
+# reasoning as pi-sensehat.service): with Restart=on-failure below, a
+# failing clock is started again 15 s after each failure, for as long as
+# it fails. The 0 also lifts systemd's default limit (5 starts in 10 s)
+# from the other starts, which count too: a display-mode switch, and each
+# clock-brightness change while the clock runs (the server restarts this
+# unit to apply it).
+# Start-limit keys go here, under [Unit]: under [Service] systemd ignores
+# StartLimitIntervalSec= (test/systemdUnits.test.js).
+# Check status with: journalctl --user -u pi-sensehat-clock -n 20
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -11,12 +22,6 @@ WorkingDirectory=%h/pi-weather-station
 ExecStart=/usr/bin/python3 %h/pi-weather-station/tools/horloge.py
 Restart=on-failure
 RestartSec=15
-# After 3 consecutive failures within 2 minutes, stop retrying.
-# Same reasoning as pi-sensehat.service: keeps us from a tight restart
-# loop when the HAT is not physically present.
-# Check status with: journalctl --user -u pi-sensehat-clock -n 20
-StartLimitIntervalSec=120
-StartLimitBurst=3
 # Flush Python print/log output immediately (no buffering).
 Environment=PYTHONUNBUFFERED=1
 
