@@ -242,7 +242,7 @@ Already enforced elsewhere in this file or by a test: outbound timeouts and `net
 
 ### Tests
 - Live in `test/<area>.test.js` and run via `npm test` (Node's built-in `node --test` runner — no test deps).
-- The suite spans server controllers, client pure helpers and codebase guards (e.g. `test/react19Guards.test.js`, `test/localizationGlossary.test.js`). It includes the radar trend pipeline (`test/radarTrend.test.js`) — the live cases that shaped v2.13 (Sorel approaching, Stratford drifting, Beauce-Sartigan intensification-in-place) are encoded as regression tests so the next refactor of `computePerDirectionTrends` / `summarizeRingTrend` / `computeTrendConfidence` doesn't silently break them.
+- The suite spans server controllers, client pure helpers and codebase guards (e.g. `test/react19Guards.test.js`, `test/localizationGlossary.test.js`). It includes the radar trend pipeline (`test/radarTrend.test.js`) — the live cases that shaped v2.13 (a band approaching, a band drifting, intensification in place) are encoded as regression tests so the next refactor of `computePerDirectionTrends` / `summarizeRingTrend` / `computeTrendConfidence` doesn't silently break them.
 - When tweaking the trend thresholds, ETA gate, or intensity rules, **run `npm test` before pushing** — the existing assertions encode the empirical thresholds that came out of live debugging.
 - Internal helpers tested via the `__test` export on the controller (e.g. `radarAnalyzerCtrl.__test`) — keeps the public surface clean while letting tests reach the pure-function helpers.
 
