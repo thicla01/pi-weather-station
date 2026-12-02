@@ -511,16 +511,23 @@ Rule 6 above (browser flags, rotation). Also:
   coordinates (CHANGELOG [Unreleased] › Fixed, "The place name comes back by itself after a failed
   lookup"). The page now retries; the rule still holds for every shared quota. [process]
   Status: not in the repository (the maintainer's deployment recipe).
-- **A start limit on every systemd unit that restarts on failure** (`StartLimitIntervalSec` /
-  `StartLimitBurst`, set under `[Unit]`, where systemd documents them) or a bounded back-off (from
-  the critic's additions; checked against the unit files only, never observed).
-  `pi-weather-server.service` sets none, so a server that fails at start is restarted 5 s after
-  each failure, indefinitely: systemd's default limit (5 starts in 10 s) is never reached at that
-  pace (ROADMAP, "Kiosk-performance rules: what the code doesn't follow yet (2026-12)"). The Sense
-  HAT units mean to stop after 3 failures in 120 s, but set both keys under `[Service]`, where
-  systemd's parser knows only the legacy `StartLimitInterval=` and `StartLimitBurst=`: their
-  `StartLimitIntervalSec=120` is ignored as an unknown key (read in systemd's source, not observed
-  on a Pi; the check command is in the ROADMAP entry). [Pi kiosk]
+- **Every systemd unit that restarts on failure says how its retries end**: a start limit
+  (`StartLimitIntervalSec` / `StartLimitBurst`, under `[Unit]`: under `[Service]` systemd ignores
+  `StartLimitIntervalSec=` as an unknown key), a bounded back-off, or `StartLimitIntervalSec=0`
+  with the reason written in the unit (from the critic's additions; checked against the unit files
+  and systemd's source, never observed on a Pi). Every start counts against a limit, the ones the
+  server orders too. The Sense HAT units retry 15 s after each failure, without end
+  (`StartLimitIntervalSec=0`; maintainer decision, 2026-12-01): a cap would leave the matrix dark
+  until someone intervenes, even after a failure that could clear by itself, and a restart of the
+  server, a display-mode switch or a clock-brightness change would use it up too. Until then they
+  set `StartLimitIntervalSec=120` under `[Service]`, where systemd ignored it.
+  `pi-weather-server.service` sets nothing and retries 5 s after each failure, without end, also
+  by decision: systemd's default limit (5 starts in 10 s) is never reached at that pace, a capped
+  server would leave the kiosk on an error page until someone intervenes, and the updater hashes
+  that unit, so writing the `0` into it would turn the next update into a manual one on every
+  kiosk. A unit's limit, read on a Pi:
+  `systemctl --user show <unit> -p StartLimitIntervalUSec -p StartLimitBurst`. [Pi kiosk] Status:
+  `test/systemdUnits.test.js` (the keys under `[Unit]`, the two decisions).
 
 ## Reliability (not speed)
 
@@ -617,7 +624,8 @@ against this repository are marked *(unverified)*.
 - **Copy the test guards from day one**: `infiniteAnimationGuard`, the `will-change` and
   `backdrop-filter` checks of `piShellGeometry` (widened to the whole app), and for a React app
   `reactCompilerGuards` and `contextNarrowing`.
-- **A start limit on every systemd unit that restarts on failure**, or a bounded back-off
+- **Every systemd unit that restarts on failure says how its retries end**: a start limit, a
+  bounded back-off, or no limit with the reason written in the unit
   ([Deployment and the fleet](#deployment-and-the-fleet)).
 - **Everything the first frame needs is served by the Pi, with a `Cache-Control` per file type**:
   `immutable` for hashed names, `no-cache` for fixed ones. A kiosk once kept an old bundle after an
@@ -674,10 +682,10 @@ against this repository are marked *(unverified)*.
 - The critic's additions were never verified by a verifier. In the new-application list, those not
   checked against this repository are marked *(unverified)*; the idle budget, the kiosk platform,
   the guards, the bundle cache and the CDN incidents were checked against its files and CHANGELOG;
-  the start limit, now in [Deployment and the fleet](#deployment-and-the-fleet), against the unit
-  files; rule 5's 24 h RSS check also comes from the critic, labelled where it stands; the
-  `CmaFree` remark in [Left out on purpose](#left-out-on-purpose) rests on the maintainer's notes
-  only; the three about running the bench are left to it.
+  the start-limit rule, now in [Deployment and the fleet](#deployment-and-the-fleet), against the
+  unit files and systemd's source; rule 5's 24 h RSS check also comes from the critic, labelled
+  where it stands; the `CmaFree` remark in [Left out on purpose](#left-out-on-purpose) rests on the
+  maintainer's notes only; the three about running the bench are left to it.
 - The bench's reports 1 to 26 were not read directly; most later reports were read through their
   summaries only, and the extraction only skimmed a few paragraphs of the designer's transfer
   document by keyword.
