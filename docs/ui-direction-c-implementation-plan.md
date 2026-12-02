@@ -192,7 +192,7 @@ sensitive target — the official Pi 7" touchscreen most users have.
   44×44 min touch target, active state with accent underline.
 - [ ] Floating mini-banner overlay when `collapsed === true` AND alerts active.
 - [ ] Chevron collapse toggle pinned to map's right edge.
-- [ ] Test on HMIRaspi via VPN — it's the most accurate small-screen target
+- [ ] Test on the 10.1" HMI kiosk via VPN — it's the most accurate small-screen target
   (Pi at a friend's home running v2.13).
 
 **Deliverable:** PR #5. The Pi layout works end-to-end when experimentalUiC is on.

@@ -9,7 +9,7 @@
 
 ## 1. Overview & the decision that shaped this
 
-`detect-display-scale.sh` derives the kiosk device-scale from the panel's **physical** PPI (EDID size ÷ resolution), snapped to clean quarters. It works for honest panels but is blind when the EDID lies. Confirmed live on **RPi5-PWS5** (2026-06-24): a 13.3″ 1920×1080 monitor (`ED-MONITOR-133C`) reports its physical size as **350×190 mm** — a 15.6″-class value — so the detector computes **141 PPP → raw 1.081 → snaps to 1.0 → no scaling**, when the intended factor is **1.25**.
+`detect-display-scale.sh` derives the kiosk device-scale from the panel's **physical** PPI (EDID size ÷ resolution), snapped to clean quarters. It works for honest panels but is blind when the EDID lies. Confirmed live on **a Pi 5 kiosk** (2026-06-24): a 13.3″ 1920×1080 monitor (`ED-MONITOR-133C`) reports its physical size as **350×190 mm** — a 15.6″-class value — so the detector computes **141 PPP → raw 1.081 → snaps to 1.0 → no scaling**, when the intended factor is **1.25**.
 
 The override variable `DISPLAY_SCALE` already exists end-to-end (`browser.conf` → `start-server` sources it → exports it → `detect-display-scale.sh` honours `auto`/`off`/number). Today it can only be set by editing `browser.conf` over SSH. **This feature is the UI for that variable — nothing more.**
 
@@ -167,7 +167,7 @@ So writing `DISPLAY_SCALE="1.25"` into `browser.conf` is sufficient and takes ef
 - **Smart enable:** `GET /api/display-scale` now returns `applied` (the scale on the **running** kiosk, read via `ps` from the `--force-device-scale-factor` on the main process of the Chromium-family kiosk — Chromium, Chrome, Brave or Edge; `"1"` = no flag, `null` = undeterminable e.g. Firefox/headless). The UI shows the relaunch button **only when `effective(selected) ≠ applied`** — re-selecting the value already in effect shows nothing. `applied: null` → button shown (don't hide a possibly-useful action).
 - **UI:** `RelaunchButton` in `SettingsPanel`, local-only, **two-tap confirm** (the screen blanks ~15 s on relaunch). Client `useDisplayScale.relaunchKiosk()` POSTs then refetches after ~9 s (refreshes `applied` for a surviving tunnel client; the on-Pi kiosk page is gone by then).
 
-Verified on RPi5-PWS5: deployed → button appears after changing scale → two-tap → kiosk relaunches → `applied` updates → button disappears.
+Verified on that Pi 5 kiosk: deployed → button appears after changing scale → two-tap → kiosk relaunches → `applied` updates → button disappears.
 
 ---
 

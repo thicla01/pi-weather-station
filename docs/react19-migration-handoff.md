@@ -197,7 +197,7 @@ Both pass **before and after** the bump, and pass **with or without** fixes A an
 - **QR codes** — confirm size after the `size: 96` conversion
 - Alert polygons + `RiskRing`; all palettes day/dusk/night/nightRed
 
-Good targets: **RPi5-PWS5** (`192.168.6.55`, display-scale reference) and **StationMeteoP9** (`192.168.6.4`, 7" DSI, historically the most fragile renderer). Full host list is in the maintainer's fleet inventory — **not in this repo**, it is confidential.
+Good targets: **a Pi 5 kiosk with a 13.3" monitor** (display-scale reference) and **a Pi 4 kiosk with the 7" DSI panel** (historically the most fragile renderer). Full host list is in the maintainer's fleet inventory — **not in this repo**, it is confidential.
 
 ---
 
