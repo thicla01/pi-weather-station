@@ -22,7 +22,7 @@ const { computePerDirectionTrends, summarizeRingTrend, computeTrendConfidence } 
 // computePerDirectionTrends — per-direction trend + confidence
 // ───────────────────────────────────────────────────────────────────────
 
-test("Sorel scenario: very heavy band closing 85 → 45 km should read as approaching", () => {
+test("Approaching live case: very heavy band closing 85 → 45 km should read as approaching", () => {
   // Pre-v2.13 bug: the 30-min ETA gate left this case as `stable`,
   // letting a weak SW dispersing band flip the ring trend to `leaving`.
   // After the gate was widened to 60 min, this should land squarely
@@ -41,7 +41,7 @@ test("Sorel scenario: very heavy band closing 85 → 45 km should read as approa
   assert.ok(entry.confidence >= 70, `expected high confidence, got ${entry.confidence}`);
 });
 
-test("Stratford scenario: inward shift past ETA gate should read as drifting (not stable)", () => {
+test("Drifting live case: inward shift past ETA gate should read as drifting (not stable)", () => {
   // Pre-v2.13: band moving inward but >60 min projected arrival landed
   // as `stable` with 0% confidence (because |shift|/threshold = 1).
   // After introducing `drifting`, this scenario surfaces a real trend
@@ -60,7 +60,7 @@ test("Stratford scenario: inward shift past ETA gate should read as drifting (no
   assert.ok(entry.confidence > 0, `drifting should have non-zero confidence, got ${entry.confidence}`);
 });
 
-test("Beauce-Sartigan scenario: band forming in place (peakOld=very-light) should stay stable", () => {
+test("Forming-in-place live case: band forming in place (peakOld=very-light) should stay stable", () => {
   // Pre-v2.13: the algorithm tracked peak position only, not intensity
   // continuity. A direction where t-45 had a very-light cell at 100 km
   // and t-0 had heavy at 65 km got flagged drifting — but the band

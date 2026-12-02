@@ -43,12 +43,12 @@ test("q: +/- prefix only when the cell is not a plain number", () => {
   assert.equal(q("+cmd|' /C calc'!A0"), "\"'+cmd|' /C calc'!A0\"");
   assert.equal(q("-2+3+cmd"), "\"'-2+3+cmd\"");
   // Plain numbers — NOT prefixed, so Excel keeps them numeric.
-  // Negative longitude is the live case (Sorel: -73.076935).
-  assert.equal(q("-73.076935"), '"-73.076935"');
+  // A negative coordinate, as the debug export writes one.
+  assert.equal(q("-12.345678"), '"-12.345678"');
   assert.equal(q("+5"), '"+5"');
   assert.equal(q("-40"), '"-40"');
   assert.equal(q("-1.2e-3"), '"-1.2e-3"');
-  assert.equal(q(-73.076935), '"-73.076935"');
+  assert.equal(q(-12.345678), '"-12.345678"');
 });
 
 test("q: formula attempt with embedded quotes gets both protections", () => {
