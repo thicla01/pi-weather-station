@@ -869,7 +869,7 @@ const TIER_BUMP = { calm: "yellow", yellow: "orange", orange: "red", red: "red" 
  *       "approaching" — strongest-intensity sample shifted inward by more
  *         than the unit-aware threshold over the window AND projected
  *         arrival at the centre is under 60 minutes (widened from 30 in
- *         May 2026 after the Sorel false-leaving case where a very heavy
+ *         May 2026 after a live false-leaving case where a very heavy
  *         band 50 km out approaching at ~50 km/h had ETA 57 min and was
  *         classified "stable", letting a weak dispersing band on the
  *         opposite bearing dictate the ring summary).
@@ -971,7 +971,7 @@ function computePerDirectionTrends(framesSamples, unit, ring) {
     // INTENSIFIES IN PLACE — peakOld at intensity 1 (95 km), peakNow at
     // intensity 4 (65 km) — would otherwise be flagged drifting because
     // the highest-intensity sample shifted inward, even though no actual
-    // motion happened. Observed live on a Beauce-Sartigan kiosk where
+    // motion happened. Observed live on a kiosk where
     // orange "drifting" arrows appeared in NNE / 281.25° directions
     // because of exactly that intensification-in-place pattern. Solution:
     // both endpoints must show real precipitation for trend logic to
@@ -1001,7 +1001,7 @@ function computePerDirectionTrends(framesSamples, unit, ring) {
         // so the banner can communicate "movement detected, no clear ETA"
         // rather than collapsing back to "stable" — which paired with the
         // confidence-on-stable formula gave a misleading 0% pill on a
-        // visibly-moving system (Stratford case, May 2026: user sat in
+        // visibly-moving system (a live case, May 2026: user sat in
         // heavy precip with bands drifting around them, banner read 0%
         // confidence "in your area").
         trend = "drifting";
@@ -1124,7 +1124,7 @@ function computeTrendConfidence({ trend, inwardShift, threshold, peakNow, peakOl
  * Why intensity-weighted? Before May 2026 the rule was "any approaching
  * wins, then any leaving wins, else stable". This let a weak dispersing
  * band on one bearing override an intense stable/approaching band on
- * another (Sorel case: WNW very-heavy at 45 km classified stable due to
+ * another (a live case: WNW very-heavy at 45 km classified stable due to
  * the old 30-min ETA gate, while a SW light band moving outward flipped
  * the ring summary to "leaving" — banner read "Précipitations sévères
  * mais s'éloignent" while the very-heavy threat sat on the doorstep).
