@@ -9,7 +9,7 @@
 // BoxDecorationData::ComputeBleedAvoidance → kBackgroundBleedClipLayer), one
 // per card. With an opaque, solid border it shrinks the background under the
 // border instead (kBackgroundBleedShrinkBackground): no layer. Measured on
-// the P9 kiosk (Pi 4, 2026-10-14 Skia traces): 10 saveLayer → 0 on the
+// a 7" Pi 4 kiosk (2026-10-14 Skia traces): 10 saveLayer → 0 on the
 // Conditions view once the edges were opaque.
 //
 // Only the EDGE turns opaque. The fill keeps its translucent token: an

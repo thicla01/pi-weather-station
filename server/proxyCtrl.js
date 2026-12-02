@@ -16,7 +16,7 @@ const { pruneObjectCache, BoundedMap } = require("./boundedCache");
  * become unreachable — the next lookup misses, refetches, and stores
  * a fresh entry with the new shape. Without this, the disk cache file
  * (loaded on startup) silently served old-shape responses for hours
- * after an upgrade. The HMIRaspi kiosk hit this on 2.14.4 → 2.14.5
+ * after an upgrade. The 10.1" HMI kiosk hit this on 2.14.4 → 2.14.5
  * upgrade and only recovered after a manual `rm weather-cache.json`
  * plus a coord change that rebuilt the cache entry.
  *

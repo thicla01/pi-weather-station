@@ -6,7 +6,7 @@
 //   {
 //     "indoorTemperature": {
 //       "enabled": true,
-//       "homebridgeUrl": "http://192.168.6.212:8581",
+//       "homebridgeUrl": "http://192.168.1.10:8581",
 //       "username": "admin",
 //       "password": "...",
 //       "sensorName": "Purificateur bureau"

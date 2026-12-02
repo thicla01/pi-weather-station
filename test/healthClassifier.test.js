@@ -121,7 +121,7 @@ test("a missing consecutiveFailures field is treated as 0 (suppressed)", () => {
 
 test("redactHostInfo strips a bare IPv4 with port", () => {
   assert.equal(
-    redactHostInfo("connect ECONNREFUSED 192.168.6.212:8581"),
+    redactHostInfo("connect ECONNREFUSED 192.168.1.10:8581"),
     "connect ECONNREFUSED [redacted]"
   );
 });

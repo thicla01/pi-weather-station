@@ -1,7 +1,7 @@
 // Tests for server/geolocationCtrl.js — the GET /geolocation handler.
 // The stale-while-revalidate rule (2026-11): an expired cache is served at
 // once and refreshed in the background; only a missing cache makes a request
-// wait for ipapi.co. Seen on P9 on 2026-11-16: with an expired cache and
+// wait for ipapi.co. Seen on a kiosk on 2026-11-16: with an expired cache and
 // ipapi.co answering 429, every page load waited ~15 s of retries.
 
 const { test, after, afterEach } = require("node:test");
@@ -159,7 +159,7 @@ test("geolocation: with no cache, the request waits for ipapi.co, and concurrent
 });
 
 test("geolocation: with no cache, a 429 IS retried — there is nothing else to serve", async () => {
-  // As on P9 on 2026-11-16: two 429s, then a 200 on the 3rd attempt.
+  // As seen on 2026-11-16: two 429s, then a 200 on the 3rd attempt.
   const s = setup({ cache: undefined, fetchImpl: (n) => { if (n <= 2) throw httpError(429); return HOME; } });
   const res = fakeRes();
   await getCoords({}, res);

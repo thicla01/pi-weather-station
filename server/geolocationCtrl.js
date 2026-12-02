@@ -7,7 +7,7 @@
 //      starts on cold boot. Mitigated with retry-with-backoff, for the errors
 //      a retry can fix: network errors, timeouts and 5xx — and, when there is
 //      no cache to serve, ipapi.co's 429 rate limit, which sometimes clears
-//      within seconds (seen on P9, 2026-11-16: a 200 on the 3rd attempt after
+//      within seconds (seen on a kiosk, 2026-11-16: a 200 on the 3rd attempt after
 //      two 429s), though not always. Other 4xx are never retried.
 //
 //   2. Persistent unavailability — ipapi.co down, network unreachable, IPv6
@@ -20,7 +20,7 @@
 //      GET /geolocation wait for the full retry sequence (~15 s of back-off
 //      when ipapi.co answered 429) before falling back to that same cache —
 //      and the client waits for /geolocation at boot, so every page load of a
-//      kiosk without a manual location took ~15 s longer (seen on P9,
+//      kiosk without a manual location took ~15 s longer (seen on the same kiosk,
 //      2026-11-16: page boots of ~25.5 s instead of ~11 s until a retry got
 //      through). Now an expired cache is served at once and refreshed in the
 //      background: one refresh at a time, and after a failed one, none before

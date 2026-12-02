@@ -518,7 +518,7 @@
  * OK" text shows ONLY on LayoutDesktop; every LayoutPi / LayoutMobile
  * dock (800-1279 px) gets the glanceable dot. This was 980 px, tuned
  * for the 7" official screen (~932 px), but it left the group labels
- * AND the full-text chip both visible on the 10.1" HMIRaspi kiosk,
+ * AND the full-text chip both visible on the 10.1" HMI kiosk,
  * which — rotated to landscape with DISPLAY_SCALE=1.25 — renders at
  * 1024 px CSS (LayoutPi, just above the old gate). With the debug
  * trio present (isLocal via RPi Connect + DEBUG=true) the dock's
