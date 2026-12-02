@@ -611,6 +611,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     `npm ci --omit=dev`); a bare `git pull` is not enough.
 
 ### Fixed
+- **Sense HAT displays: the restart policy is now one systemd reads.** Both units (`pi-sensehat`,
+  `pi-sensehat-clock`) said they stop after 3 failures in 2 minutes, but set
+  `StartLimitIntervalSec=120` under `[Service]`, where systemd ignores it (it reads that key under
+  `[Unit]`; read in systemd's source, not observed on a Pi). They relaunched 15 s after each
+  failure without end, and their `StartLimitBurst=3` left a limit of 3 starts in 10 s that only
+  starts ordered by the server in quick succession could reach (a few clock-brightness changes
+  within seconds, each restarting the clock). Retrying without end is now the decision, written
+  under `[Unit]` (`StartLimitIntervalSec=0`): a cap would leave the matrix dark until someone
+  intervenes, even after a failure that could clear by itself. `pi-weather-server.service` keeps
+  no start limit, also by decision, and is not edited (the updater hashes it; an edit would make
+  the next update a manual one on every kiosk). New `test/systemdUnits.test.js` keeps every
+  start-limit key under `[Unit]` and pins both decisions; the rule is in
+  [`docs/performance-rules.md`](docs/performance-rules.md). `git pull` and the in-app updater
+  don't refresh these units: on a kiosk with a Sense HAT, run `bash deploy/install.sh` (Sense HAT:
+  yes) to apply it.
 - **The place name comes back by itself after a failed lookup.** The page asks LocationIQ for the
   name of a place once per place, and one failed request ended there: the hero showed raw
   coordinates until the next change of place or the next page load. Seen on the fleet on
