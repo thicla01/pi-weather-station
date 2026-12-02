@@ -1,7 +1,7 @@
 // Regression tests for the eccc.alerts request-counter semantics and the
 // national-feed cache (server/govAlertSources/eccc.js).
 //
-// History (2026-06-11, SenseHat Pi): the request counters showed eccc.alerts
+// History (2026-06-11, the Sense HAT kiosk): the request counters showed eccc.alerts
 // at 729 calls/day (~66/h — exactly the Sense HAT daemon's 60 s poll cadence)
 // vs nws.alerts at 134/day, which read as "the ECCC path bypasses its cache
 // and hammers the government feed once a minute". The 5-min feed cache was

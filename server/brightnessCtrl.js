@@ -90,7 +90,7 @@ function sysfsWrite(percent, opts) {
 // write operate as percent 0-100 directly. See
 // https://edatec.cn/docs/monitor-156c/um/3-using-the-device/
 //
-// No `sudo` needed. Field-validated on the SenseHat Pi (May 2026,
+// No `sudo` needed. Field-validated on the Sense HAT kiosk (May 2026,
 // EDATEC `ed-ddcci-mib-tool` 1.x): `ed-ddc-server` works as the
 // `pi` user directly. The binary is either setuid-root or the
 // /dev/i2c-* device node is group-readable/writable by the `i2c`
@@ -109,7 +109,7 @@ function edDdcDetect() {
     // The actual read command. A missing binary or an unreachable i2c
     // bus makes it throw, but an exit code of 0 is NOT enough: with no
     // DDC/CI monitor attached, `ed-ddcci-mib-tool` 1.20250604.1 prints
-    // `Backlight: []` and still exits 0 (seen 2026-10-08 on the RPi-3B
+    // `Backlight: []` and still exits 0 (seen 2026-10-08 on the Pi 3B
     // bench after its ED HDMI monitor was swapped for the 7" DSI panel —
     // the backend was picked, every read failed, and the slider reported
     // `available: false` while the DSI backlight sat unused in sysfs).

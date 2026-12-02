@@ -132,7 +132,7 @@ function cellTouchesCA(cell) {
  * "HTTP requests sent to ECCC", like every other requestCounter call
  * site: it used to sit in tryAlerts after the point-in-polygon scan,
  * where the Sense HAT daemon's 60 s poll inflated it to ~66/h
- * (729/day observed on the SenseHat Pi, 2026-06-11) while real
+ * (729/day observed on the Sense HAT kiosk, 2026-06-11) while real
  * upstream traffic was 5-min-cached at ~12/h — the misplaced counter
  * made the feed look hammered when it wasn't.
  * See test/ecccAlertsCounter.test.js.

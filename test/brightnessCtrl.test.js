@@ -40,7 +40,7 @@ test("edDdcParsePercent: canonical format with trailing newline (as captured fro
 
 // ─── No DDC/CI monitor attached ────────────────────────────────────
 // `ed-ddcci-mib-tool` 1.20250604.1 exits 0 with an EMPTY list when no
-// monitor answers (RPi-3B bench, 2026-10-08, after its ED HDMI monitor
+// monitor answers (Pi 3B bench, 2026-10-08, after its ED HDMI monitor
 // was swapped for the 7" DSI panel). edDdcDetect gates the backend on
 // this parse, so it must be null — otherwise the DDC backend is picked
 // with nothing behind it and the DSI backlight is never used.

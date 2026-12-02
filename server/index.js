@@ -182,7 +182,7 @@ const sslOptions = (() => {
   // Collect all non-loopback, non-internal IPv4 LAN addresses + the
   // device hostname so the cert's SubjectAltName covers every way
   // the user might reach this Pi. Without this, accessing the Pi by
-  // its LAN IP (e.g. https://192.168.6.25:8443) flagged a hostname
+  // its LAN IP (e.g. https://192.168.1.25:8443) flagged a hostname
   // mismatch even when the cert was trusted at the OS level — which
   // made the iOS PWA add-to-home-screen flow fail to fetch the
   // apple-touch-icon in the background (user-reported v2.15.21).
@@ -460,7 +460,7 @@ app.use(bodyParser.json());
 // of cache the browser will serve WITHOUT revalidating). So a
 // kiosk that completes an in-app update and reloads the page can
 // keep running the pre-update JS for a while — observed live on
-// 2026-05-27 on the SenseHat Pi, where `git pull` confirmed the
+// 2026-05-27 on the Sense HAT kiosk, where `git pull` confirmed the
 // branch was already on the latest commit but the UI didn't show
 // the changes until a manual hard refresh.
 //

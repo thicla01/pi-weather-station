@@ -8,7 +8,7 @@
 // 2026-11-29: ten kiosks relaunched within 5 s, several of them on the same
 // LocationIQ key (on the free plan a key gets 2 requests a second, however
 // many kiosks use it). Two were answered 429 `Rate Limited Second` and
-// showed `45.50884, -73.58781` instead of their city until they were
+// showed raw coordinates instead of their city until they were
 // relaunched again.
 //
 // The rules:

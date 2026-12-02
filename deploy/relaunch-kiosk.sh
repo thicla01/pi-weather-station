@@ -170,7 +170,7 @@ esac
 # systemd --user scope so the kiosk's whole process tree does NOT live in
 # pi-weather-server.service's cgroup.
 #
-# Why (mechanism, measured on RPi5-PWS5 2026-06-24):
+# Why (mechanism, measured on a Pi 5 kiosk, 2026-06-24):
 # This script is spawned by the Node server (displayScaleCtrl), which lives in
 # pi-weather-server.service. A plain `setsid` child inherits that cgroup
 # (setsid changes the session, NOT the systemd cgroup). When start-server then

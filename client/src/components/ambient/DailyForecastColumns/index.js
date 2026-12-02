@@ -252,7 +252,7 @@ const DailyForecastColumns = ({ expanded = false }) => {
               >
                 {/* v2.14.61 → v2.14.62: started with "─" (read as minus
                  * sign), switched to 💧 emoji (rendered as missing-
-                 * glyph box on HMIRaspi which lacks color-emoji
+                 * glyph box on the 10.1" HMI kiosk, which lacks color-emoji
                  * fonts), now use Iconify SVG icons — bundled in the
                  * JS, palette-aware via currentColor, immune to the
                  * host system's font configuration. */}
