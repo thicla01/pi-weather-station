@@ -124,12 +124,15 @@ Same numbering and substance as CLAUDE.md › Kiosk performance.
   under an opaque fill (invisible there, yet recomputed at every frame), never on the dock. Every
   blurred surface stays legible unblurred, since Firefox drops the blur. Measure each new blurred
   surface on a Pi 4.
-- **Why.** An 8 px blur on four rail cards over the map raised the GPU's load while panning from
-  6.6 to 11 % (still 60 FPS) and tripled the frames over 50 ms during switches (14.5 against 4.5)
-  (bench measurement, Pi 4 with the 7" panel, October 2026). On a Pi 3B driving a 1080p screen
-  (desktop layout), it halved the drag and pan frame rate (Pi 3B, indicative, October 2026). The
-  maximized slabs blurred the radar under an opaque fill until 3.3.1 (CHANGELOG 3.3.1 ›
-  Performance, "The maximized AI-summary and forecast slabs no longer blur the radar they hide").
+- **Why.** An 8 px blur on four rail cards over the map, compared with the same cards unblurred,
+  raised the GPU's load from 6.6 to 11.2 % while the map was dragged back and forth, and from 4.5
+  to 8.1 % while it was panned, loading new tiles, the frame rate staying at 60 FPS in both; over
+  a series of 20 switches between MIN and MID, the blur raised the number of frames over 50 ms in
+  the series, averaged across passes, from 3.5 to 14.5 (bench measurement, Pi 4 with the 7"
+  panel, Chromium 152, October 2026). On a Pi 3B driving a 1080p screen (desktop layout), it
+  halved the drag and pan frame rate (Pi 3B, indicative, October 2026). The maximized slabs
+  blurred the radar under an opaque fill until 3.3.1 (CHANGELOG 3.3.1 › Performance, "The
+  maximized AI-summary and forecast slabs no longer blur the radar they hide").
 - **Scope:** [Chromium] [Pi kiosk]. **Check:** `grep -rn backdrop-filter client/src`: each rule
   targets a surface over the map. On the bench: missed frames and GPU load, with and without blur.
 - **Status.** CLAUDE.md › CSS; `styles/main.css` (Firefox); `design-system/readme.md` ("Glass =
