@@ -368,7 +368,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     played in full, 9 pass (one of them, the AI view's first opening, only under the first-opening
     rule), and three fail within tolerance, accepted by the maintainer. A real sleep and wake cycle
     on that kiosk showed no defect. Results in PR 455; they are not compared with the count's.
-    **Not yet measured on a Pi 3:** a first, indicative session on a Pi 3B follows.
+    **Measured once on a Pi 3, for information:** one indicative session on a Pi 3B with the
+    official 7" screen, on 30 November 2026, compared this layout with master before PR 455
+    (`06f16d9b`); what it found is in ROADMAP.md (Technical debt).
   - No server or deploy file changes.
 - **"Reduce motion" now removes transitions instead of shortening them, and stops the map's own
   motion.** With the OS reduced-motion preference on (macOS / iOS "Reduce motion", Android "Remove
