@@ -10,10 +10,12 @@ or an incident teaches something new, add it here and keep CLAUDE.md's list shor
 
 - **The measurements.** In October and November 2026 the maintainer's measurement bench (kept
   outside this repository) measured the 7" overlay layout (PR 455) and its prototypes against
-  master, on a Pi 4 with the official 7" panel (the gate) and on a Pi 3B (for information). A
-  designer read each result and issued decisions. Incidents before and during the measurements (a
-  kiosk running hot, a confined toast, a map left off-centre, a lost place name) had left their
-  lessons in the CHANGELOG, in tests and in the maintainer's notes.
+  master, on a Pi 4 with the official 7" panel (the gate) and on a Pi 3B (for information). The
+  Pi 4's figures all predate its 1 December 2026 system upgrade; from 14 October, every trace the
+  bench kept from it reads kernel 6.18.50 and Chromium 154. A designer read each result and
+  issued decisions. Incidents before and during the measurements (a kiosk running hot, a confined
+  toast, a map left off-centre, a lost place name) had left their lessons in the CHANGELOG, in
+  tests and in the maintainer's notes.
 - **The extraction.** In December 2026 a first pass drew 80 candidate rules from four sources: the
   bench's reports, the designer's transfer document, the incident notes and this repository. One
   verifier per rule checked it against its sources, then kept it, reworded it or dropped it (two
