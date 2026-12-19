@@ -912,6 +912,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   in-app updater applies the fix; it takes effect on the next page load.
 
 ### Security
+- **The tile proxy no longer takes `constructor`, `__proto__` or `toString` for a map style.** The
+  style check of `GET /api/tiles/:style/:z/:x/:y` looked the name up in a plain object, and such a
+  lookup also finds what every object inherits. Those names passed, and the proxy asked Mapbox,
+  with the owner's token, for `/styles/v1/function Object() { [native code] }/tiles/…`. Whatever
+  Mapbox made of it, the client got a 500, the Mapbox quota counter of the Debug panel counted a
+  tile and the service status recorded the call. The host was `api.mapbox.com` in every case: the
+  request could not be sent anywhere else, so this is not the request forgery the scanner's label
+  suggests. The served styles are now a `Map`; the URL is built from the Map's value, never from
+  the request's text, and such a name gets the 400 of any unknown style, with no request to
+  Mapbox. Checked on the handler itself with `axios.get` replaced by a stub (nothing was sent to
+  Mapbox, before or after): the URLs of the seven served styles are the same as before, to the
+  character. New `test/mapTileStyles.test.js`. Reported by GitHub code scanning (alert 10).
 - **The CI workflow runs with a read-only token (nothing changes on a Pi).** `ci.yml` declared no
   `permissions`, so its two jobs took the repository default, which here is read and write (and
   may approve pull requests) on a push to `master` and on a pull request from one of the
