@@ -239,6 +239,7 @@ Already enforced elsewhere in this file or by a test: outbound timeouts and `net
 - All outbound HTTP calls must include a timeout, `{ timeout: 10_000 }` by default — deliberate exceptions: the shorter fail-fast budgets noted under Key Conventions → Server, and the Anthropic SDK client in `aiSummaryCtrl`, which uses `CLAUDE_TIMEOUT_MS` (30 s) since a generated reply plus adaptive thinking outlasts a data fetch
 - New endpoints must be protected by the appropriate middleware (`localhostOnly`, `apiLimiter`, or `tileLimiter`) before being shipped
 - Never read `settings.json` directly from a controller — always go through `settingsCtrl.getSettingsData()` (`getSettings` is the `GET /settings` HTTP handler, not an internal reader)
+- A name that arrives in a request (a path segment, a query value, a body key) is looked up in a `Map` or a `Set`, never in a plain object: `table[name]` also finds what every object inherits (`constructor`, `__proto__`, `toString`). Those names passed the tile proxy's style check until 2026-12 (now `MAP_STYLE_TILE_PATHS` in `proxyCtrl.js`; same reason for `VALUE_SANITIZERS` in `settingsCtrl.js` and the `Retry-After` table of `reverseGeoFailure`). For the same reason, never key an in-memory table on text the client chose: `responseTimer.js` files a request under its route's pattern
 
 ### Tests
 - Live in `test/<area>.test.js` and run via `npm test` (Node's built-in `node --test` runner — no test deps).
