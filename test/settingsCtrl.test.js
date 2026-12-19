@@ -20,7 +20,7 @@
 // advanced-subkey merge) and, at the end, drive the setSetting handler itself
 // against a temp settings.json via `__test.setSettingsPathForTest`.
 
-const { test } = require("node:test");
+const { test, mock } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -29,7 +29,7 @@ const path = require("node:path");
 const settingsCtrl = require("../server/settingsCtrl");
 
 const { __test } = settingsCtrl;
-const { sanitizeSettings, maskForRemote, preserveServerOwnedAdvanced, ensureSecurePermissions, mergeAdvancedSubKey, serializeWrite, writeSettingsFile, sweepOrphanSettingsTmp, setSettingsPathForTest, FILE_MODE, ALLOWED_KEYS, API_KEY_FIELDS, REMOTE_HIDDEN_KEYS, API_KEY_PLACEHOLDER, PLACEHOLDER_MEANS_UNSET_FIELDS } = __test;
+const { sanitizeSettings, sanitizeValue, maskForRemote, preserveServerOwnedAdvanced, ensureSecurePermissions, mergeAdvancedSubKey, serializeWrite, writeSettingsFile, sweepOrphanSettingsTmp, setSettingsPathForTest, FILE_MODE, ALLOWED_KEYS, API_KEY_FIELDS, REMOTE_HIDDEN_KEYS, API_KEY_PLACEHOLDER, PLACEHOLDER_MEANS_UNSET_FIELDS } = __test;
 
 // === sanitizeSettings: the input whitelist ===
 
@@ -641,3 +641,129 @@ test("setSetting (update path): other keys are kept and the stored sensehat surv
     });
   });
 });
+
+// === sanitizeValue: the per-key sanitizer table is not a plain object ===
+
+test("sanitizeValue: a key every object inherits has no sanitizer, and none is called", () => {
+  // With a plain-object table, `table["constructor"]` is `Object` and
+  // `table["toString"]` a function: both were truthy, so both would be called
+  // as the sanitizer. ALLOWED_KEYS keeps these names out before any caller
+  // gets here; this is the second lock.
+  const value = { marker: 1 };
+  for (const key of ["constructor", "__proto__", "toString", "valueOf", "hasOwnProperty", "isPrototypeOf", "__defineGetter__"]) {
+    assert.equal(sanitizeValue(key, value), value, `${key} changed the value`);
+  }
+});
+
+test("sanitizeValue: favorites still goes through its sanitizer, other keys pass through", () => {
+  assert.deepEqual(sanitizeValue("favorites", "not a list"), []);
+  assert.deepEqual(
+    sanitizeValue("favorites", [{ id: "a", label: " Chalet ", lat: "46.31724", lon: -74.22051, zoom: 9 }]),
+    [{ id: "a", label: "Chalet", lat: 46.3172, lon: -74.2205 }],
+  );
+  const advanced = { ai: { extendedRadius: true } };
+  assert.equal(sanitizeValue("advanced", advanced), advanced);
+});
+
+// === A failed read or write answers a fixed message, never the error ===
+//
+// Until 2026-12 the handlers sent the error object itself (`res.json(err)`):
+// for a file-system error that is `{ errno, code, syscall, path }`, the
+// absolute path of settings.json in an HTTP response.
+
+/**
+ * Run `fn` with console.error captured, and return what `fn` resolved to
+ * together with the lines it logged.
+ *
+ * @param {Function} fn async () => *
+ * @returns {Promise<{result: *, lines: Array<String>}>} the result and the log
+ */
+async function withCapturedErrors(fn) {
+  const lines = [];
+  const errorMock = mock.method(console, "error", (...args) => { lines.push(args.join(" ")); });
+  try {
+    return { result: await fn(), lines };
+  } finally {
+    errorMock.mock.restore();
+  }
+}
+
+/**
+ * Run `fn` with the controller pointed at a settings.json whose directory
+ * does not exist, so that every write fails with ENOENT.
+ *
+ * @param {Function} fn async (missingDir) => *
+ * @returns {Promise<*>} whatever `fn` resolves to
+ */
+async function withUnwritableSettings(fn) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "settings-io-error-"));
+  const missingDir = path.join(dir, "no-such-dir");
+  const previous = setSettingsPathForTest(path.join(missingDir, "settings.json"));
+  try {
+    return await fn(missingDir);
+  } finally {
+    setSettingsPathForTest(previous);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const WRITE_HANDLERS = [
+  ["POST /settings", () => invokeHandler(settingsCtrl.createSettingsFile, { body: { startingLat: "45.5" } })],
+  ["PUT /settings", () => invokeHandler(settingsCtrl.replaceSettings, { body: { startingLat: "45.5" } })],
+  ["PATCH /setting", () => patch("startingLat", "45.5")],
+];
+
+for (const [label, call] of WRITE_HANDLERS) {
+  test(`${label}: a failed write answers 500 "Could not write settings", without the path`, async () => {
+    await withUnwritableSettings(async (missingDir) => {
+      const { result: res, lines } = await withCapturedErrors(call);
+      assert.equal(res.statusCode, 500);
+      assert.equal(res.body, "Could not write settings");
+      assert.ok(!JSON.stringify(res.body).includes(missingDir), "the response names the settings path");
+      assert.deepEqual(lines, ["[settings] could not write settings.json: ENOENT"]);
+    });
+  });
+}
+
+test("DELETE /setting: a failed write answers the same fixed 500", async (t) => {
+  // The read has to succeed and the write to fail: a read-only directory
+  // refuses the tmp file. Root ignores directory modes, so skip there.
+  if (process.getuid?.() === 0) return t.skip("root can write to a read-only directory");
+  await withTempSettings(async (target, dir) => {
+    fs.writeFileSync(target, JSON.stringify({ startingLat: "45.5", startingLon: "-73.5" }), { mode: FILE_MODE });
+    fs.chmodSync(dir, 0o555);
+    try {
+      const { result: res, lines } = await withCapturedErrors(
+        () => invokeHandler(settingsCtrl.deleteSetting, { query: { key: "startingLat" } }),
+      );
+      assert.equal(res.statusCode, 500);
+      assert.equal(res.body, "Could not write settings");
+      assert.deepEqual(lines, ["[settings] could not write settings.json: EACCES"]);
+      assert.deepEqual(JSON.parse(fs.readFileSync(target, "utf8")), { startingLat: "45.5", startingLon: "-73.5" });
+    } finally {
+      fs.chmodSync(dir, 0o755);
+    }
+  });
+});
+
+const CORRUPT_MARKER = "SECRET-IN-CORRUPT-FILE-4c1d";
+const READ_HANDLERS = [
+  ["PATCH /setting", () => patch("startingLat", "45.5")],
+  ["DELETE /setting", () => invokeHandler(settingsCtrl.deleteSetting, { query: { key: "startingLat" } })],
+];
+
+for (const [label, call] of READ_HANDLERS) {
+  test(`${label}: an unreadable settings.json answers 500 "Could not read settings", and its text is not logged`, async () => {
+    await withTempSettings(async (target) => {
+      // JSON.parse quotes the text it failed on in its error message.
+      const corrupt = `${CORRUPT_MARKER} {"weatherApiKey": "`;
+      fs.writeFileSync(target, corrupt, { mode: FILE_MODE });
+      const { result: res, lines } = await withCapturedErrors(call);
+      assert.equal(res.statusCode, 500);
+      assert.equal(res.body, "Could not read settings");
+      assert.deepEqual(lines, ["[settings] could not read settings.json: SyntaxError"]);
+      assert.ok(!lines.join("\n").includes(CORRUPT_MARKER), "the log quotes the settings file");
+      assert.equal(fs.readFileSync(target, "utf8"), corrupt, "the unreadable file was overwritten");
+    });
+  });
+}

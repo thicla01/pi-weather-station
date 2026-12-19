@@ -942,6 +942,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   Mapbox. Checked on the handler itself with `axios.get` replaced by a stub (nothing was sent to
   Mapbox, before or after): the URLs of the seven served styles are the same as before, to the
   character. New `test/mapTileStyles.test.js`. Reported by GitHub code scanning (alert 10).
+- **A failed read or write of `settings.json` no longer answers with the error object.** The four
+  settings write endpoints (`POST` and `PUT /settings`, `PATCH` and `DELETE /setting`) sent the
+  error itself as the body of their 500. For a file-system error that is `{ errno, code, syscall,
+  path }`: the absolute path of `settings.json` on the Pi. These routes only answer a client on
+  the Pi itself (or through an SSH tunnel), which gets the whole file from `GET /settings` anyway,
+  so nothing was exposed that the caller could not already read. They now answer `"Could not
+  write settings"` or `"Could not read settings"`, and the server log gets one line with the
+  error's code (`EACCES`, `ENOSPC`…) or its class, never its message: a `SyntaxError` from
+  `JSON.parse` quotes the text it failed on, and that text is the settings file. The page only
+  reads the status of these answers. In the same file the table of per-key value sanitizers
+  became a `Map`, for the reason given for the map styles above; the key whitelist runs before
+  every call, so no request reached it with an inherited name and nothing changes for a caller.
+  `docs/api.md` now lists these 500s. Reported by GitHub code scanning (alerts 9 and 13 to 16).
 - **The CI workflow runs with a read-only token (nothing changes on a Pi).** `ci.yml` declared no
   `permissions`, so its two jobs took the repository default, which here is read and write (and
   may approve pull requests) on a push to `master` and on a pull request from one of the
