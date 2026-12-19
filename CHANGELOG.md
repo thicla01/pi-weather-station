@@ -911,6 +911,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   loses the opt-out. The kiosk launcher is unchanged (no `--disable-features=Translate`), so the
   in-app updater applies the fix; it takes effect on the next page load.
 
+### Security
+- **The OpenAQ key no longer follows a redirect.** OpenAQ v3 takes its key in an `X-API-Key`
+  header, and the air-quality source's two calls (`/v3/locations`, then
+  `/v3/locations/{id}/latest`) followed redirects, which is axios's default. When a redirect
+  leaves the host, axios drops `Authorization` but forwards a custom header such as `X-API-Key`,
+  so a 3xx answer would have sent the key to whatever host its `Location` named. Checked with two
+  local HTTP servers and axios 1.22.0: the second server received the key. No such redirect was
+  seen from OpenAQ (asked without a key on 2026-12-19, both paths answer 401 directly); the
+  change closes the path, as `maxRedirects: 0` already does for the NWS zone fetches. Both calls
+  now refuse redirects. If OpenAQ ever answers with a 3xx, the call fails: the source returns
+  nothing, the other air-quality sources answer as before, and where OpenAQ is the only source
+  (outside Canada and the US) the reading is absent until OpenAQ answers directly again. The
+  Debug panel then shows OpenAQ as failed, status `502` with the comment `… (redirect 302
+  refused)`: recorded as it is, a 3xx would have counted as a success in the service status (any
+  status from 200 to 399 does). Only an install with an OpenAQ key makes these calls. New
+  `test/openaqRedirect.test.js` runs the real axios against two local servers, one test per call.
+
 ## [3.3.2] - 2026-10-12
 
 ### Fixed
