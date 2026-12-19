@@ -40,7 +40,7 @@ pi-weather-station/
 │   ├── debugCtrl.js      # Debug panel data endpoint (localhost-only)
 │   ├── clientTracker.js  # Tracks remote client IP addresses
 │   ├── geolocationCtrl.js # Default location lookup via ipapi.co (30-day disk cache, read on the first request; an expired cache is served at once and refreshed in the background — one refresh at a time, 15 min cooldown after a failure, 1 h after a 429; only a missing cache makes a request wait, on one shared fetch; both fetches retry with back-off on network errors, timeouts and 5xx, the no-cache one on a 429 too, never on another 4xx)
-│   ├── responseTimer.js  # Per-endpoint response time tracking middleware
+│   ├── responseTimer.js  # Per-endpoint response time tracking middleware — a row is the pattern of the route that handled the request (plus one per served map style for the tile route, `keepParamValues`), never the client's path, so a client can't add rows
 │   ├── securityHeaders.js # Baseline security-header middleware (nosniff, frame DENY, no-referrer, CSP frame-ancestors)
 │   ├── errorHandler.js   # Terminal Express error handler (mounted LAST): finalhandler's status rule, the status text as body, ONE sanitized log line — never the request body, the query string or a credential (Express 5.3 logs the whole error object)
 │   ├── networkDefaults.js # Outbound-connection defaults, applied FIRST by index.js: IPv4-first name resolution + 5 s per connection attempt (Node's 250 ms dropped requests whenever the event loop was busy or a SYN was lost: `connect ETIMEDOUT <ipv4>; connect ENETUNREACH <ipv6>`)

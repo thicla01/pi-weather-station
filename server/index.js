@@ -113,8 +113,8 @@ ensureSecurePermissions();
 // full settings copy incl. the API keys — see settingsCtrl).
 sweepOrphanSettingsTmp();
 const { getCoords } = geolocationCtrl;
-const { reverseGeocode: proxyReverseGeocode, mapTile, weatherCurrent, weatherHourly, weatherDaily, sunriseSunset, saveCacheToDisk } = proxyCtrl;
-const { responseTimerMiddleware } = require("./responseTimer");
+const { reverseGeocode: proxyReverseGeocode, mapTile, weatherCurrent, weatherHourly, weatherDaily, sunriseSunset, saveCacheToDisk, MAP_STYLE_NAMES } = proxyCtrl;
+const { responseTimerMiddleware, keepParamValues } = require("./responseTimer");
 const { recordClient } = require("./clientTracker");
 const { getDebugInfo, getCpuTemp, getFanSpeed, logSecurityEvent, initServerInfo } = debugCtrl;
 const { getWeatherSummary } = aiSummaryCtrl;
@@ -493,6 +493,10 @@ app.use(express.static(path.join(`${__dirname}/${DIST_DIR}`), {
     res.setHeader("Cache-Control", "public, max-age=86400");
   },
 }));
+// The response-time table has one row per route. The tile route gets one per
+// map style it serves (`/api/tiles/dark-v11/:z/:x/:y`) — a fixed list; a
+// request for any other style lands in `/api/tiles/:style/:z/:x/:y`.
+keepParamValues("style", MAP_STYLE_NAMES);
 app.use(responseTimerMiddleware);
 
 // Disable browser caching of every /api/* response. The kiosk

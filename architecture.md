@@ -233,8 +233,9 @@ server/index.js  ─── entry point, routes, middleware, HTTPS server
     │                        Compared against quota limits in the debug panel.
     │
     ├── responseTimer.js     Express middleware. Records response time for
-    │                        every non-static route (404s skipped); exposes
-    │                        count/avg/min/max per endpoint.
+    │                        every non-static route (404s skipped), filed
+    │                        under the route's pattern, never the request's
+    │                        path; exposes count/avg/min/max per endpoint.
     │
     ├── clientTracker.js     Records first-seen / last-seen / request count
     │                        per remote client, keyed on the socket peer
@@ -289,7 +290,7 @@ securityHeaders           ← mounted first: nosniff, X-Frame-Options DENY,
                             no-referrer, CSP frame-ancestors 'none'
 bodyParser.json()
 express.static()          ← serves client/dist/ (tiered Cache-Control)
-responseTimerMiddleware   ← records latency for every non-static route (404s skipped)
+responseTimerMiddleware   ← records latency for every non-static route, by route pattern (404s skipped)
 /api Cache-Control        ← no-store on every /api/* response except /api/tiles
 trust proxy = 1           ← only when ALLOW_REMOTE (affects req.ip, which no gate reads)
 req.isLocal assignment    ← true if the SOCKET PEER (req.socket.remoteAddress) is

@@ -933,6 +933,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   in-app updater applies the fix; it takes effect on the next page load.
 
 ### Security
+- **A client can no longer add rows to the server's response-time table.** The table behind the
+  Debug panel's server response times was keyed on the request's path, with only the tile
+  coordinates collapsed. The tile route takes any text for its style (`/api/tiles/<anything>/1/2/3`;
+  an unknown one is answered 400), so every distinct value became a row that stayed until the
+  server restarted, and so did every spelling Express accepts for one route (`/API/Health`,
+  `/api/health/`). The tile limiter did not slow that down: its 429 was recorded like any other
+  answer. Measured before the change, on a local port, with the server's own middleware, limiter
+  settings and tile handler: 3 000 requests left 3 000 rows (600 answered 400, 2 400 answered
+  429). It takes a client that can connect: an install with `ALLOW_REMOTE=true`, or a process on
+  the Pi itself. A row is now the pattern of the route that handled the request, so the table
+  holds at most one row per route, plus one per map style the tile route serves
+  (`/api/tiles/dark-v11/:z/:x/:y`, as before); every other style shares
+  `/api/tiles/:style/:z/:x/:y`, and the rows of the other endpoints keep their names. Measured after
+  the change, on the server itself started locally: 700 requests with 700 distinct styles (596
+  answered 400, 104 answered 429) left one row. GitHub code scanning pointed at these lines for
+  another reason (alerts 11 and 12, prototype pollution); that one does not hold, since the key
+  always started with `/` and Node refuses a request target without it. New
+  `test/responseTimer.test.js`; `docs/kpi-definitions.md` describes the rows as they are now.
 - **The tile proxy no longer takes `constructor`, `__proto__` or `toString` for a map style.** The
   style check of `GET /api/tiles/:style/:z/:x/:y` looked the name up in a plain object, and such a
   lookup also finds what every object inherits. Those names passed, and the proxy asked Mapbox,

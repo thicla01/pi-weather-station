@@ -42,11 +42,11 @@ Aligned to the CM5 / Pi 5 Active Cooler fan trip points.
 
 ## Server Response Times
 
-Measured server-side by the `responseTimerMiddleware`, which is mounted globally after the static-file handler: it records every Express route it reaches — the `/api/` routes plus `/settings`, `/setting` and `/geolocation`. 404 responses are skipped (so scanning unique URLs can't grow the table). Recorded cumulatively since the server started. The panel lists the 10 busiest endpoints (count + avg); the CSV export also includes min and max.
+Measured server-side by the `responseTimerMiddleware`, which is mounted globally after the static-file handler: it records every Express route it reaches — the `/api/` routes plus `/settings`, `/setting` and `/geolocation`. A request is filed under the pattern of the route that handled it, never under the path it sent: the table has at most one row per route (one per served map style for the tile route), so a client can't add rows to it. A URL no route handles is not recorded, and neither is a 404 answered by a route. Recorded cumulatively since the server started. The panel lists the 10 busiest endpoints (count + avg); the CSV export also includes min and max.
 
 | Column | Unit | Definition |
 |---|---|---|
-| **Endpoint** | — | The route path (e.g. `/api/weather/current`, `/api/reverse-geocode`, `/settings`). Tile paths are normalized to `/api/tiles/<style>/:z/:x/:y`. |
+| **Endpoint** | — | The route's pattern (e.g. `/api/weather/current`, `/api/reverse-geocode`, `/settings`). The tile route has one row per map style the server serves, `/api/tiles/<style>/:z/:x/:y`; requests for any other style share `/api/tiles/:style/:z/:x/:y`. |
 | **Count** | count | Total number of HTTP requests received on this endpoint. |
 | **Avg** | ms | Mean response time across all requests, from the moment the request arrives at the middleware to the moment the response is sent. |
 | **Min** | ms | Fastest single response recorded (best-case, usually a cache hit or trivial handler). |
