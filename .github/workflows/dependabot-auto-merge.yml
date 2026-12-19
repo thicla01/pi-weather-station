@@ -68,6 +68,10 @@
 #   - A run whose metadata step failed does not pass either.
 #   - `edited` is a trigger because the body can change with no new
 #     head. An edit can only take the arming away; it never arms.
+#     (GitHub starts no `pull_request` run while a PR conflicts with
+#     its base, so the edits Dependabot makes before a push that
+#     resolves a conflict start nothing: the run of that push
+#     decides.)
 #   - Only an arming made by a bot (this workflow) is undone. One made
 #     by a person is a decision taken outside this gate and is left
 #     alone (the maintainer armed PR #169 by hand). Anything that is
