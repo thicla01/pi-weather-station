@@ -912,6 +912,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   in-app updater applies the fix; it takes effect on the next page load.
 
 ### Security
+- **The CI workflow runs with a read-only token (nothing changes on a Pi).** `ci.yml` declared no
+  `permissions`, so its two jobs took the repository default, which here is read and write (and
+  may approve pull requests) on a push to `master` and on a pull request from one of the
+  repository's own branches. `actions/checkout` keeps that token on the runner for the rest of
+  the job (a credentials file under `$RUNNER_TEMP`), where every later step can read it, and the
+  later steps run third-party code: the tests and the build execute the installed packages, 113
+  for the server job and 715 for the client one (none of them declares an install script today).
+  Both jobs only read the repository, and the workflow now says so (`permissions: contents:
+  read`). The Dependabot auto-merge workflow already declared the permissions it needs and is
+  unchanged. Reported by GitHub code scanning (alerts 1 and 2).
 - **The OpenAQ key no longer follows a redirect.** OpenAQ v3 takes its key in an `X-API-Key`
   header, and the air-quality source's two calls (`/v3/locations`, then
   `/v3/locations/{id}/latest`) followed redirects, which is axios's default. When a redirect

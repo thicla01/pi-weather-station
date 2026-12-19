@@ -6,6 +6,16 @@ on:
   pull_request:
     branches: [master]
 
+# Both jobs only read the repository (checkout, install, test, build). Without
+# this block the token takes the repository default, which is read AND write
+# here, and `actions/checkout` keeps it on the runner for the rest of the job
+# (a credentials file under $RUNNER_TEMP, referenced from the git config),
+# where the later steps can read it. Those steps run third-party code: the
+# tests and the build execute hundreds of installed packages. A read-only
+# token leaves them nothing to push with.
+permissions:
+  contents: read
+
 jobs:
   server:
     name: server tests
