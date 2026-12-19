@@ -417,6 +417,77 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   token, every other stylesheet's `.leaflet-container` background and the one place a map is
   mounted. The in-app updater applies it.
 
+### Changed (dependency maintenance, 2026-12)
+- **Dependency maintenance, 2026-12-19.** Three Dependabot PRs from the weekly run of 2026-12-14,
+  then a security patch that Dependabot opened while they were being merged; no application code
+  touched, **client bundle rebuilt** (two files). Each of the three was verified on master
+  `7677508c` in a throwaway tree, one PR per stage, then the three together in both merge orders
+  (same tree, no conflict).
+  - **Server (PR #474):** `@anthropic-ai/sdk` 1.12.0 → 1.17.0, `axios` 1.21.1 → 1.22.0 (the
+    lockfile drops `proxy-from-env`, which the Node build of axios 1.21.1 already carried inline).
+    Against a local fake Anthropic server, under Node 22 and Node 24, the summary request is
+    byte-identical apart from the SDK's version headers (`User-Agent`,
+    `X-Stainless-Package-Version`), errors 400, 401, 429, 500 and 529 surface the same way, and a
+    server that never answers still fails after two attempts of 30 s. **One behaviour changes,
+    announced in the 1.17.0 notes:** when the connection drops while a response body is being
+    read, the SDK now sends the request again instead of failing at once. It stays within
+    `maxRetries`, so a summary still costs at most two POSTs, but a reply cut on the way can now
+    be two calls where the quota counter records at most one (none when the second attempt fails
+    too), and the billed-call ceiling, which counts remote requests only, at most one. A body
+    that stalls after the headers holds the call for about 600 s instead of 300 s:
+    `CLAUDE_TIMEOUT_MS` bounds the wait for the headers, not the read of the body (already the
+    case on master), and the stalled read is now tried twice. SDK 1.20.0 applies the timeout to
+    the body. Service-status comments for a connection that fails before any reply now name the
+    host and the cause (the host and the 30 s for a timeout); a reply cut on the way is recorded
+    as `Connection error.`. axios 1.22.0 behaves like 1.21.1 on everything the server uses (75
+    scenarios against local servers, both Node versions); `maxRedirects: 0` in `nwsZones.js`
+    still refuses a 301, 302, 303, 307 or 308 without contacting the target. Two real Claude
+    calls answered 200.
+  - **Client, build tools (PR #475):** `autoprefixer` 10.7.0 → 10.7.1, `eslint-plugin-jsdoc`
+    65.5.2 → 65.7.3, `globals` 17.14.0 → 17.15.0, `postcss` 8.5.33 → 8.5.34; the lockfile also
+    moves `caniuse-lite`. With this PR alone the bundle is byte-identical. Lint stays at 0 errors /
+    0 warnings (126 files) with the same rules on (153). Some jsdoc rules now behave differently
+    on constructs the code does not use; two of them would fail the build: an arrow function in a
+    class field of an exported class, and a JSDoc block separated from its function by another
+    comment.
+  - **Client, runtime (PR #476):** `@babel/core` 8.1.3 → 8.1.5, `@babel/preset-env` 8.0.7 → 8.1.5,
+    `@babel/preset-react` 8.0.1 → 8.1.5, `chart.js` 4.6.1 → 4.6.3 (which brings `@kurkle/color`
+    0.3.4 → 0.6.6), `axios` 1.21.1 → 1.22.0, `i18next` 27.2.4 → 27.2.11, `@iconify/react`
+    6.0.4 → 6.0.5. Babel alone leaves the bundle byte-identical, and the React Compiler compiles
+    the same 146 functions. The +11 945 bytes are the libraries: chart.js about 9 000,
+    `@kurkle/color` 1 636, axios 993, i18next 198, the icon component 76. chart.js 4.6.3 rewrites
+    much of its core for a patch release, so the charts were compared in a browser between the old
+    and the new bundle on the same data: canvas pixels, scales, ticks, element geometry, hover
+    targets and tooltips are identical in 30 chart states: the six charts (hourly and daily;
+    temperature, wind and precipitation) in five configurations (desktop by day at font sizes M
+    and S, desktop in night-red, 7-inch by day at font sizes M and L). **One interaction
+    changes:** a chart tooltip now closes when the pointer or finger moves from the plot onto the
+    axis labels; it used to stay open. On a test bench, 4.6.2 also fixes tick labels such as
+    `5.6000000000000005°` on a flat temperature series. Every `t()` result is unchanged in EN, FR
+    and ES (434 leaves each), and so is language resolution (39 stored or browser language
+    cases). i18next 27.2.11 is still below 27.2.13, which fixes GHSA-8wxj-2q28-5gvw (medium,
+    published 2026-12-15); the app makes none of the affected calls (`t()` with its own
+    `interpolation` options, `Trans`).
+  - **Security patch (PR #477):** `semver` 6.3.1 → 6.3.2, and 7.7.4 → 7.8.6 under `css-loader` and
+    `postcss-loader` (GHSA-rfgr-cjwv-66j6, a ReDoS in range parsing; lockfile only, development
+    dependencies only). Dependabot opened it between two of the merges, rebased it itself once the
+    third had landed, and the security auto-merge merged it with its checks green. The same three
+    lockfile entries were also applied by hand to the tree of the first three merges
+    (`afc56bde`): the lockfile obtained is byte-identical to the merged one, the bundle is
+    byte-identical with them and lint stays at 0 / 0.
+  - **Rebuilt `client/dist`:** `bundle.min.js` 1 884 861 → 1 896 806 bytes (+11 945); the LICENSE
+    file changes three lines (two version numbers and a copyright year) at the same size;
+    `810.bundle.min.js`, `index.html`, fonts and icons are byte-identical, and the file set is the
+    same. Built with Node 24 on master after the four merges (`ebdf2f65`), from an emptied
+    `client/dist`; the tree of the first three (`afc56bde`, the exact tree verified) gives the
+    same thirteen files. The result is byte-identical to the combined build that was smoke-tested
+    in a browser at 1280×800 and 800×480 (no console error, the deferred stylesheet chunk loaded,
+    a real AI summary, live FR → ES → EN switch, a stored language kept across a reload, a profile
+    with no stored language following the browser). Not exercised: Firefox and the Safari PWA.
+    Server tests 1536/1536.
+  - **Rollout:** server dependencies changed, so each Pi needs the in-app updater (it runs
+    `npm ci --omit=dev`). The bundle changed, so a kiosk shows the new page only after a relaunch.
+
 ### Changed (dependency maintenance, 2026-11)
 - **Dependency maintenance, 2026-11-29, second batch.** Three Dependabot PRs from the weekly run,
   merged the same evening as the batch below; no application code touched, **client bundle rebuilt**
