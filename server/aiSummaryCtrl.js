@@ -375,9 +375,11 @@ function anthropicKeyForRequest(value) {
 }
 
 /**
- * Readable reason for a failed Anthropic call. The SDK builds err.message
- * as `${status} ${JSON.stringify(body)}`, so the old 100-char slice kept
- * only ~30 chars of the API's actual reason. Prefer the nested message.
+ * Readable reason for a failed Anthropic call. Up to SDK 1.16 err.message
+ * was `${status} ${JSON.stringify(body)}`, so the old 100-char slice kept
+ * only ~30 chars of the API's actual reason. Since 1.17.0 it is
+ * `${status} ${API message} (request_id: …, path: …, type: …)`. Prefer
+ * the nested message, which is the reason alone under both.
  *
  * @param {Error & {status?: Number, error?: Object}} err
  * @returns {String} at most 160 chars

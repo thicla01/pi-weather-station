@@ -301,7 +301,10 @@ function buildClaudeRequest(prompt, hasRadar) {
   default is 2) so a transient overload can't fan one request into
   three, and a 30 s timeout (`CLAUDE_TIMEOUT_MS`), a deliberate exception
   to the project's 10 s outbound rule since a generated reply with
-  thinking takes longer than a data fetch.
+  thinking takes longer than a data fetch. With the installed SDK
+  (1.17.0, and 1.12.0 before it) the timeout bounds the wait for the
+  response headers, not the read of the body (see the SDK 1.17.0 item
+  below).
 - **SDK 1.x (since 2026-11-16, 0.131.0 → 1.6.0).** The SDK sends API
   version `2026-10-21` (it sent `2023-06-01`) and the key as
   `Authorization: Bearer <key>` instead of `x-api-key`. A proxy or
@@ -313,6 +316,25 @@ function buildClaudeRequest(prompt, hasRadar) {
   before the key would stay, where `x-api-key` lost it. A whitespace-only
   key fails there, locally (a 500), as it did with 0.131.0, instead of
   going out as a bare `Bearer`.
+- **SDK 1.17.0 (since 2026-12-19, 1.12.0 → 1.17.0).** When the connection
+  drops while the reply body is being read, the SDK sends the request
+  again, as it already did for a connection that failed before any
+  reply; it used to fail at once. `maxRetries: 1` still caps a summary at
+  two POSTs, but the reply that was cut may have been generated, so one
+  summary can be two billed calls where the quota counter records at
+  most one (none when the second attempt fails too) and the billed-call
+  ceiling, which counts remote requests only, at most one. Measured
+  against a local fake server: a body that stalls after the headers
+  holds the call for about 600 s (two reads of 300 s, the runtime's own
+  body timeout), where 1.12.0 gave up after 300 s; the kiosk's request
+  can stay pending that long, since neither the client code nor the
+  server puts a deadline on `/api/weather-summary` (the browser's own
+  limits were not measured). SDK 1.20.0 applies `timeout` to the read of
+  the body. The request (apart from the SDK version in two headers) and
+  the handling of errors 400, 401, 429, 500 and 529 are unchanged; the
+  comment recorded for a connection that fails before any reply now
+  names the host and the cause (a reply cut on the way is recorded as
+  `Connection error.`).
 
 **Reading the reply.** `classifyClaudeReply()` reads the content blocks by
 `type`, never by position: a Haiku 5.5 reply can open with `thinking`
@@ -352,7 +374,9 @@ display them yet, but the **Export JSON** button of its **Radar AI
 snapshots** section and the `GET /api/debug` payload include them). The
 Anthropic quota counter increments right after the billed call returns,
 before the reply is classified, so refused and empty replies are counted
-too.
+too. It counts at most one per summary: a request the SDK had to send
+twice (SDK 1.17.0 above) is still one increment, and a call that ends in
+an error, after one attempt or two, is not counted.
 
 **What the API call carries:**
 
@@ -429,7 +453,8 @@ too.
   clients keep an already-displayed summary on screen (the Pi AI view
   shows "AI summary unavailable" when it has none yet) and try again at
   the next 15-minute poll; the SDK itself retries a transient failure
-  once (`CLAUDE_MAX_RETRIES`).
+  once (`CLAUDE_MAX_RETRIES`), which since SDK 1.17.0 includes a
+  connection dropped while the reply body is read.
 
 ---
 
