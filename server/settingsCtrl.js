@@ -223,9 +223,15 @@ function sanitizeFavorites(val) {
 // the server actually depends on, this answers "is the value well-formed?".
 // Keys absent from this table keep their value verbatim (the opaque
 // sub-objects, `advanced` and `indoorTemperature`, deliberately stay that way).
-const VALUE_SANITIZERS = {
-  favorites: sanitizeFavorites,
-};
+//
+// A Map, not a plain object: `key` arrives in a request body, and a lookup in
+// a plain object also finds what every object inherits (`constructor`,
+// `toString`…), which would then be CALLED as the sanitizer. Every caller
+// screens the key against ALLOWED_KEYS first, so this is the second lock, not
+// the only one.
+const VALUE_SANITIZERS = new Map([
+  ["favorites", sanitizeFavorites],
+]);
 
 /**
  * Apply the per-key value sanitizer, if this key has one.
@@ -240,7 +246,8 @@ const VALUE_SANITIZERS = {
  *   is registered for that key
  */
 function sanitizeValue(key, val) {
-  return VALUE_SANITIZERS[key] ? VALUE_SANITIZERS[key](val) : val;
+  const sanitize = VALUE_SANITIZERS.get(key);
+  return sanitize ? sanitize(val) : val;
 }
 
 /**
@@ -312,6 +319,27 @@ function readSettingsFile({ successCb, errorCb }) {
 }
 
 /**
+ * Answer a failed read or write of settings.json: HTTP 500 with a fixed
+ * message, and the cause on one line of the server log.
+ *
+ * Until 2026-12 these handlers sent the error object itself
+ * (`res.json(err)`). For a file-system error that is
+ * `{ errno, code, syscall, path }`: the absolute path of settings.json on the
+ * Pi, in an HTTP response. The log line carries the error's code (`EACCES`,
+ * `ENOSPC`…) or its class, never its message: a `SyntaxError` from
+ * JSON.parse quotes the text it failed on, and that text is the settings file.
+ *
+ * @param {Object} res Express response
+ * @param {"read"|"write"} action what failed
+ * @param {*} err the cause
+ * @returns {Object} the ended response
+ */
+function sendSettingsIoError(res, action, err) {
+  console.error(`[settings] could not ${action} settings.json: ${err?.code || err?.name || "unknown error"}`);
+  return res.status(500).json(`Could not ${action} settings`).end();
+}
+
+/**
  * Creates a `settings.json` file
  *
  * @param {Object} req
@@ -326,7 +354,7 @@ function createSettingsFile(req, res) {
   } else {
     writeSettingsFileCb(contents, (err) => {
       if (err) {
-        return res.status(500).json(err).end();
+        return sendSettingsIoError(res, "write", err);
       } else {
         return res.status(201).json(contents).end();
       }
@@ -423,7 +451,7 @@ function setSetting(req, res) {
   const writeContents = (newSettings, newFile) => {
     writeSettingsFileCb(newSettings, (err) => {
       if (err) {
-        return res.status(500).json(err).end();
+        return sendSettingsIoError(res, "write", err);
       } else {
         return res
           .status(newFile ? 201 : 200)
@@ -468,7 +496,7 @@ function setSetting(req, res) {
    * @param {Object} [err]
    */
   const readError = (err) => {
-    return res.status(500).json(err).end();
+    return sendSettingsIoError(res, "read", err);
   };
 
   if (!fs.existsSync(settingsFilePath)) {
@@ -510,7 +538,7 @@ function replaceSettings(req, res) {
     const merged = { ...preserved, ...sanitized };
     writeSettingsFileCb(merged, (err) => {
       if (err) {
-        return res.status(500).json(err).end();
+        return sendSettingsIoError(res, "write", err);
       }
       return res
         .status(fileExists ? 200 : 201)
@@ -565,7 +593,7 @@ function deleteSetting(req, res) {
       currentSettings,
       (err) => {
         if (err) {
-          return res.status(500).json(err).end();
+          return sendSettingsIoError(res, "write", err);
         } else {
           return res.status(200).json(currentSettings).end();
         }
@@ -579,7 +607,7 @@ function deleteSetting(req, res) {
    * @param {Object} err
    */
   const readError = (err) => {
-    return res.status(500).json(err).end();
+    return sendSettingsIoError(res, "read", err);
   };
 
   readSettingsFile({
@@ -791,6 +819,7 @@ module.exports = {
     API_KEY_PLACEHOLDER,
     PLACEHOLDER_MEANS_UNSET_FIELDS,
     sanitizeSettings,
+    sanitizeValue,
     sanitizeFavorites,
     sanitizeValue,
     round4,

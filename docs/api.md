@@ -53,6 +53,7 @@ Creates `settings.json` from the provided body and returns HTTP 201 with the wri
 
 - **Access:** 🔒 Localhost only
 - **Body:** JSON object with any subset of known keys (unknown keys are stripped)
+- **Errors:** HTTP 409 when the file already exists; HTTP 500 `"Could not write settings"` when it can't be written. The body of a 500 is that fixed message; the cause (the error's code, e.g. `EACCES`, or its class) goes to the server log.
 - **Whitelisted top-level keys:** `weatherApiKey`, `mapApiKey`, `reverseGeoApiKey`, `anthropicApiKey`, `airNowApiKey`, `openAqApiKey`, `startingLat`, `startingLon`, `indoorTemperature`, `advanced`, `favorites` (shape-validated — see `PATCH /setting` → `favorites` below)
 - **`advanced` sub-object** — opaque, grouped by feature area. A `PATCH /setting` of `advanced` replaces the whole blob, so a writer must send every sub-tree below (the client rebuilds it in full on each save); only the server-owned `advanced.sensehat` is spliced back in when omitted:
   - `advanced.ai.radarAnalysisEnabled` (boolean) — controls whether the AI summary's third paragraph (`Radar analysis: …`) is generated and the analysis circles render on the map. Defaults to `true`. When `false`, the analyzer is short-circuited server-side and no circles are drawn client-side.
@@ -80,7 +81,7 @@ Merges the body into `settings.json`: whitelisted top-level keys present in the 
 
 - **Access:** 🔒 Localhost only
 - **Body:** JSON object with any subset of the keys whitelisted for `POST /settings`
-- **Errors:** HTTP 400 without a body
+- **Errors:** HTTP 400 without a body; HTTP 500 `"Could not write settings"` when the file can't be written (a stored file that can't be read or parsed is not an error here: the body is written alone)
 
 ---
 
@@ -89,7 +90,7 @@ Updates a single key in `settings.json` (HTTP 200), or creates the file with tha
 
 - **Access:** 🔒 Localhost only
 - **Body:** `{ "key": "<name>", "val": <value> }` — the field is `val`, not `value`; `false`, `0` and `""` are accepted
-- **Errors:** HTTP 400 if `key` or `val` is missing or `val` is `null`, or if the key is not in the whitelist
+- **Errors:** HTTP 400 if `key` or `val` is missing or `val` is `null`, or if the key is not in the whitelist; HTTP 500 `"Could not read settings"` when the stored file can't be read or parsed (it is left as it is), `"Could not write settings"` when the write fails
 
 #### `favorites`
 
@@ -137,7 +138,7 @@ Removes a single key from `settings.json`.
 - **Access:** 🔒 Localhost only
 - **Query:** `?key=<name>` — the handler reads `req.query`, **not** a request
   body (this doc said "body" until 2026-08; a JSON body returns HTTP 400)
-- **Errors:** HTTP 400 without `key`, HTTP 404 when the key is not present
+- **Errors:** HTTP 400 without `key`, HTTP 404 when the key is not present; HTTP 500 `"Could not read settings"` or `"Could not write settings"`, as for `PATCH /setting`
 
 ---
 
