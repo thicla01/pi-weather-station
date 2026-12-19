@@ -39,6 +39,25 @@ const CUSTOM_STYLES = {
   "custom-light": "thicla01/cmoc9fbfs00c801s833rub3b7",
 };
 
+// Every style the tile proxy serves: its name, as the client requests it, →
+// the part of the Mapbox tile URL between `/styles/v1/` and the tile
+// coordinates. Custom styles require an explicit tile size; built-in mapbox
+// styles work without it.
+//
+// mapTile only LOOKS a requested style up in this Map and builds the URL from
+// what it finds, never from the request's own text. Until 2026-12 the check
+// was `ALLOWED_STYLES.includes(style) || CUSTOM_STYLES[style]`, and a lookup
+// in a plain object also finds what every object inherits: `constructor`,
+// `__proto__`, `toString`… passed as styles and went to Mapbox, with the
+// owner's token, as `/styles/v1/function Object() { [native code] }/tiles/…`.
+const MAP_STYLE_TILE_PATHS = new Map([
+  ...ALLOWED_STYLES.map((name) => [name, `mapbox/${name}/tiles`]),
+  ...Object.entries(CUSTOM_STYLES).map(([name, stylePath]) => [name, `${stylePath}/tiles/256`]),
+]);
+
+// The names alone, for the response-time table (one row per served style).
+const MAP_STYLE_NAMES = Object.freeze([...MAP_STYLE_TILE_PATHS.keys()]);
+
 const API_TIMEOUT_MS = 10 * 1000;
 
 // Single-retry policy for transient upstream weather errors. Tomorrow.io
@@ -619,7 +638,7 @@ async function reverseGeocode(req, res) {
  *
  * @param {Object} req
  * @param {Object} req.params
- * @param {String} req.params.style  Mapbox style — one of ALLOWED_STYLES or a CUSTOM_STYLES key
+ * @param {String} req.params.style  Mapbox style — a key of MAP_STYLE_TILE_PATHS (ALLOWED_STYLES + CUSTOM_STYLES)
  * @param {String} req.params.z      Zoom level
  * @param {String} req.params.x      Tile x coordinate
  * @param {String} req.params.y      Tile y coordinate
@@ -628,7 +647,8 @@ async function reverseGeocode(req, res) {
 async function mapTile(req, res) {
   const { style, z, x, y } = req.params;
 
-  if (!ALLOWED_STYLES.includes(style) && !CUSTOM_STYLES[style]) {
+  const tilePath = MAP_STYLE_TILE_PATHS.get(style);
+  if (!tilePath) {
     return res.status(400).json("Invalid map style").end();
   }
 
@@ -651,11 +671,7 @@ async function mapTile(req, res) {
     return res.status(503).json("Map API key not configured").end();
   }
 
-  const stylePath = CUSTOM_STYLES[style] ?? `mapbox/${style}`;
-  // Custom styles require an explicit tile size; built-in mapbox styles work without it.
-  const tileUrl = CUSTOM_STYLES[style]
-    ? `https://api.mapbox.com/styles/v1/${stylePath}/tiles/256/${zNum}/${xNum}/${yNum}?access_token=${settings.mapApiKey}`
-    : `https://api.mapbox.com/styles/v1/${stylePath}/tiles/${zNum}/${xNum}/${yNum}?access_token=${settings.mapApiKey}`;
+  const tileUrl = `https://api.mapbox.com/styles/v1/${tilePath}/${zNum}/${xNum}/${yNum}?access_token=${settings.mapApiKey}`;
 
   try {
     const result = await axios.get(
@@ -948,6 +964,9 @@ async function sunriseSunset(req, res) {
 module.exports = {
   reverseGeocode, mapTile, weatherCurrent, weatherHourly, weatherDaily,
   sunriseSunset, weatherCache, saveCacheToDisk, getCacheStats,
+  // The styles mapTile serves — server/index.js hands them to the
+  // response-time table so each gets a row of its own.
+  MAP_STYLE_NAMES,
   // Exposed so aiSummaryCtrl can read entries from the shared in-memory
   // cache using the SAME versioned key schema proxyCtrl writes with.
   // Before this export the controller had its own 3-part lookup helpers
