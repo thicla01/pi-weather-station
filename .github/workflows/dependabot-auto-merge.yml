@@ -16,13 +16,19 @@
 #     on `master` — `gh pr merge --auto` waits for them).
 #
 # Two signals identify a security update, and either one is enough:
-#   1. `ghsa-id` from `dependabot/fetch-metadata` — populated only when
-#      the bumped package is a DIRECT dependency (listed in a manifest).
+#   1. `ghsa-id` from `dependabot/fetch-metadata`. It is filled only
+#      when the action is given `alert-lookup: true` and a token that
+#      can read Dependabot alerts (a PAT or an App token; GITHUB_TOKEN
+#      cannot). This workflow passes neither, so `ghsa-id` has been
+#      empty on every run, direct dependencies included: PR #428
+#      (`body-parser`, `direct:production`) was armed through the
+#      footer. The signal is kept in the gate so that it starts
+#      working the day such a token is supplied; until then it is
+#      inert. (Corrected 2026-12-19: this comment used to say it was
+#      populated for direct dependencies.)
 #   2. Dependabot's own security-fix footer in the PR body ("You can
-#      disable automated security fix PRs for this repo…") — the only
-#      signal that survives on a TRANSITIVE dependency, where
-#      fetch-metadata returns an empty `ghsa-id` AND an empty
-#      `alert-state`.
+#      disable automated security fix PRs for this repo…"). In
+#      practice this is the only signal.
 #
 # Why the second signal exists (2026-09-24): with the `ghsa-id` gate
 # alone every transitive security PR fell through — PR #298 in July,
@@ -43,12 +49,48 @@
 # available in a major bump deserves a careful look). Non-security
 # Dependabot PRs (weekly minor/patch maintenance bumps) also stay
 # manual — keeps the maintainer in the loop for the regular cadence.
+#
+# The arming follows the head (2026-12-19). GitHub keeps auto-merge
+# armed when a collaborator, Dependabot included, pushes a new head:
+# the request records no commit. On PR #477 the first head was armed,
+# Dependabot rebased the PR 2.5 minutes later, the run on the rebased
+# head skipped the arming step (the footer was gone from the body),
+# and the PR merged anyway on the first arming, 69 s after the push.
+# So every run now ends in one of three ways for the head the PR has
+# at that moment: arm it, leave it as it is, or DISARM it.
+#   - The gate is read from the live PR, not from the event payload.
+#     Dependabot rewrites the body within a second of its force-push,
+#     usually just before it, but in the same second on five PRs and
+#     a second after it on PR #417, so the payload of `synchronize`
+#     may still show the old body.
+#   - A run whose event head is no longer the PR's head does not pass:
+#     it cannot vouch for a head it was not started for.
+#   - A run whose metadata step failed does not pass either.
+#   - `edited` is a trigger because the body can change with no new
+#     head. An edit can only take the arming away; it never arms.
+#   - Only an arming made by a bot (this workflow) is undone. One made
+#     by a person is a decision taken outside this gate and is left
+#     alone (the maintainer armed PR #169 by hand). Anything that is
+#     not clearly a person counts as the workflow's.
+#   - The arming carries `--match-head-commit`, so a run that lost a
+#     race with a push cannot arm, or merge, a head it did not read.
+# What this costs: Dependabot's rebase drops its closing "Dependabot
+# commands and options" block, footer included, and does not put it
+# back (25 rebased PRs out of 25 in this repository, PR #477 being
+# the only security one). A security PR that Dependabot has to rebase
+# is therefore disarmed and waits for a manual merge.
+# What is left open: the disarm has to land before the required
+# checks finish on the new head (they take about a minute, this job
+# about ten seconds). Only making this job a required status check
+# would close that window. See ROADMAP › Technical debt.
 
 name: Dependabot auto-merge security PRs
 
 on:
   pull_request:
     branches: [master]
+    # The three default activity types, plus `edited` (see above).
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   # `contents: write` lets the auto-merge actually land the squash
@@ -59,10 +101,22 @@ permissions:
   contents: write
   pull-requests: write
 
+# One evaluation at a time per PR. Around a rebase Dependabot fires
+# several events within seconds (body edits, then the push); run side
+# by side, an older run could arm after a newer one had disarmed.
+# Nothing is cancelled half-way: a run in progress finishes, and the
+# newest waiting run takes the place of any other waiting one.
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
 jobs:
   dependabot-auto-merge:
-    # Only run on PRs authored by Dependabot. Other PRs are unaffected.
-    if: ${{ github.actor == 'dependabot[bot]' }}
+    # Every event on a PR that Dependabot opened, whoever triggered it:
+    # a push by someone else onto an armed Dependabot branch must reach
+    # the disarm branch below (with `github.actor` here, that run was
+    # skipped and the PR stayed armed). Other PRs are unaffected.
+    if: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
     runs-on: ubuntu-latest
     steps:
       - name: Fetch Dependabot metadata
@@ -71,32 +125,101 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Enable auto-merge for security patch/minor bumps
-        # Gated on:
-        #   - a security signal: `ghsa-id` non-empty (direct dependency)
-        #     OR Dependabot's security-fix footer in the PR body
-        #     (transitive dependency). The body is tested with
-        #     `contains()` inside the expression and never interpolated
-        #     into a shell, so the upstream release notes Dependabot
-        #     quotes in it cannot inject anything.
+      - name: Arm, keep or disarm auto-merge for the current head
+        # `!cancelled()` rather than the default `success()`: when the
+        # metadata step fails, this step must still run and take the
+        # disarm branch. The job stays red either way.
+        #
+        # The gate, all of it required to arm or to stay armed:
+        #   - the event was triggered by Dependabot itself;
+        #   - the metadata step succeeded;
+        #   - the PR's head is still the head this event was sent for;
+        #   - a security signal: `ghsa-id` non-empty OR Dependabot's
+        #     security-fix footer in the live PR body. The body is
+        #     tested by `contains()` inside `--jq` and only `true` or
+        #     `false` comes back, so the upstream release notes
+        #     Dependabot quotes in it never reach the shell;
         #   - update-type ∈ {semver-patch, semver-minor} → major bumps
         #     still need human eyes for breaking-change review.
-        if: |
-          (steps.metadata.outputs.ghsa-id != '' ||
-           contains(github.event.pull_request.body, 'automated security fix PRs')) &&
-          (steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
-           steps.metadata.outputs.update-type == 'version-update:semver-minor')
+        if: ${{ !cancelled() }}
         run: |
-          if [ -n "$GHSA_ID" ]; then
-            reason="advisory $GHSA_ID (direct dependency)"
-          else
-            reason="Dependabot security-fix footer in the PR body (transitive dependency)"
+          set -euo pipefail
+
+          live="$(gh pr view "$PR_URL" \
+            --json state,headRefOid,body,autoMergeRequest \
+            --jq '[ .state,
+                    .headRefOid,
+                    ((.body // "") | contains("automated security fix PRs")),
+                    (if .autoMergeRequest == null then "none"
+                     elif .autoMergeRequest.enabledBy.is_bot == false then "person"
+                     else "bot" end),
+                    (.autoMergeRequest.enabledBy.login // "-")
+                  ] | @tsv')"
+          # No field is ever empty, so the tab split cannot shift.
+          IFS=$'\t' read -r state live_head has_footer armed_by armed_login <<<"$live"
+
+          if [ "$state" != "OPEN" ]; then
+            echo "PR is $state: nothing to arm or disarm."
+            exit 0
           fi
-          echo "Auto-merging security $UPDATE_TYPE for $DEPENDENCY_NAMES — $reason"
-          gh pr merge --auto --squash "$PR_URL"
+
+          # Every reason is printed: the run that skipped the arming on
+          # PR #477 left no line saying why.
+          why=()
+          [ "$ACTOR" = "dependabot[bot]" ] ||
+            why+=("the event was triggered by $ACTOR, not by Dependabot")
+          [ "$METADATA_OUTCOME" = "success" ] ||
+            why+=("the metadata step ended as '$METADATA_OUTCOME'")
+          [ "$live_head" = "$EVENT_HEAD_SHA" ] ||
+            why+=("the head moved after this event was sent ($EVENT_HEAD_SHA, now $live_head)")
+          if [ -z "$GHSA_ID" ] && [ "$has_footer" != "true" ]; then
+            why+=("no security signal: empty ghsa-id, and no security-fix footer in the PR body")
+          fi
+          case "$UPDATE_TYPE" in
+            version-update:semver-patch | version-update:semver-minor) ;;
+            *) why+=("the update type is '${UPDATE_TYPE:-none}', neither patch nor minor") ;;
+          esac
+
+          if [ "${#why[@]}" -eq 0 ]; then
+            if [ -n "$GHSA_ID" ]; then
+              reason="advisory $GHSA_ID"
+            else
+              reason="Dependabot security-fix footer in the PR body"
+            fi
+            if [ "$armed_by" != "none" ]; then
+              echo "Gate met for $live_head ($reason). Auto-merge is already armed by $armed_login: nothing to do."
+            elif [ "$EVENT_ACTION" = "edited" ]; then
+              echo "Gate met for $live_head ($reason). Not armed, and an edit never arms: nothing to do."
+            else
+              echo "Auto-merging security $UPDATE_TYPE for $DEPENDENCY_NAMES — $reason"
+              # With the required checks already green, `gh` merges at
+              # once instead of arming; the head is pinned either way.
+              gh pr merge --auto --squash --match-head-commit "$EVENT_HEAD_SHA" "$PR_URL"
+            fi
+            exit 0
+          fi
+
+          echo "Gate not met for $live_head:"
+          printf '  - %s\n' "${why[@]}"
+          case "$armed_by" in
+            none)
+              echo "Auto-merge is not armed: nothing to disarm."
+              ;;
+            person)
+              echo "::notice::Auto-merge was armed by $armed_login, not by this workflow: left as it is."
+              ;;
+            *)
+              echo "::warning::Auto-merge disarmed (it was armed by $armed_login): the current head does not pass the gate. This PR now waits for a manual merge."
+              gh pr merge --disable-auto "$PR_URL"
+              ;;
+          esac
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          METADATA_OUTCOME: ${{ steps.metadata.outcome }}
           GHSA_ID: ${{ steps.metadata.outputs.ghsa-id }}
           UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
           DEPENDENCY_NAMES: ${{ steps.metadata.outputs.dependency-names }}
