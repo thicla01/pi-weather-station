@@ -247,7 +247,10 @@ const VALUE_SANITIZERS = new Map([
  */
 function sanitizeValue(key, val) {
   const sanitize = VALUE_SANITIZERS.get(key);
-  return sanitize ? sanitize(val) : val;
+  // `typeof`, not truthiness: what is called here is picked by a name from a
+  // request, so it is called only if it is a function, whatever the table
+  // comes to hold later.
+  return typeof sanitize === "function" ? sanitize(val) : val;
 }
 
 /**
