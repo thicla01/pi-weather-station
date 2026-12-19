@@ -417,6 +417,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   token, every other stylesheet's `.leaflet-container` background and the one place a map is
   mounted. The in-app updater applies it.
 
+### Changed (Dependabot auto-merge, 2026-12)
+- **The Dependabot security auto-merge now takes its arming back when the head changes.** GitHub
+  keeps auto-merge armed when Dependabot pushes a new head. On PR #477 (2026-12-19) the workflow
+  armed the first head, Dependabot rebased the PR once a merge on master had put it in conflict,
+  the run on the rebased head skipped its arming step because the security footer was gone from
+  the body, and the PR merged 69 s after the push, on the first arming. The outcome was right;
+  nothing had checked it. Every run of `dependabot-auto-merge` now ends by arming, leaving or
+  disarming auto-merge for the head the PR has at that moment. The gate is read from the live PR
+  instead of the event payload; a run whose metadata step failed, or whose head is no longer the
+  PR's, does not pass; `edited` is now a trigger, and an edit can disarm but never arms; a push
+  by someone else onto an armed Dependabot branch is disarmed instead of skipped; the arming is
+  pinned to the head it was decided for (`--match-head-commit`); an arming made by a person is
+  left alone. **What it costs:** Dependabot's rebase removes the footer every time (25 rebased
+  PRs out of 25), so a security PR it has to rebase now waits for a manual merge: 1 of the 14 PRs
+  the workflow has merged so far. The workflow's header also said `ghsa-id` was filled for direct
+  dependencies; it is always empty without `alert-lookup`, and the footer is the only signal
+  (PR #428, a direct dependency, was armed through it). Checked by a dry run of the decision step
+  against a fake `gh` (28 cases) and by reading real PRs through the real one. Not seen live yet:
+  the disarm with the token of a Dependabot-triggered run. The open points are in ROADMAP,
+  "Dependency batch of 2026-12-19". CI only: nothing changes on a Pi. (PR #480)
+
 ### Changed (dependency maintenance, 2026-12)
 - **Dependency maintenance, 2026-12-19.** Three Dependabot PRs from the weekly run of 2026-12-14,
   then a security patch that Dependabot opened while they were being merged; no application code
