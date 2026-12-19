@@ -43,6 +43,8 @@ const TTL_MS = 30 * 60 * 1000;       // 30 min — most stations publish hourly;
 const CACHE_MAX = 256;
 const cache = new BoundedMap(CACHE_MAX); // cacheKey → { payload, expiresAt }
 setInterval(() => sweepExpired(cache), TTL_MS).unref();
+// Status a refused redirect is recorded under (see failureRecord).
+const REDIRECT_REFUSED_STATUS = 502;
 
 // EPA-canonical units per pollutant. OpenAQ returns concentrations
 // in either canonical units or μg/m³ depending on the station; we
@@ -162,6 +164,11 @@ async function findNearestLocation(lat, lon, apiKey) {
   const resp = await axios.get(url, {
     timeout: TIMEOUT_MS,
     headers: { "X-API-Key": apiKey },
+    // Don't follow redirects: when a redirect leaves the host, axios drops
+    // `Authorization` but forwards a custom header such as `X-API-Key`, so
+    // a 3xx answer would hand the key to whatever its Location names. A
+    // 3xx is a failed call instead (see failureRecord).
+    maxRedirects: 0,
   });
   const results = resp.data?.results || [];
   let best = null;
@@ -188,8 +195,30 @@ async function getLatestMeasurements(locationId, apiKey) {
   const resp = await axios.get(url, {
     timeout: TIMEOUT_MS,
     headers: { "X-API-Key": apiKey },
+    // Same as findNearestLocation: the key must not follow a redirect.
+    maxRedirects: 0,
   });
   return resp.data?.results || [];
+}
+
+/**
+ * Status and comment to record for a failed OpenAQ call. With
+ * `maxRedirects: 0` a 3xx answer rejects with its own status, and
+ * `recordServiceCall` (like the health classifier after it) counts any
+ * status from 200 to 399 as a success: recorded as it is, a refused
+ * redirect would refresh the service's last success. It is recorded as a
+ * 502, with the real status kept in the comment.
+ *
+ * @param {Object} err Error thrown by the axios call
+ * @param {String} comment What failed
+ * @returns {Array} `[status, comment]` for `recordServiceCall`
+ */
+function failureRecord(err, comment) {
+  const status = err?.response?.status;
+  if (status >= 300 && status < 400) {
+    return [REDIRECT_REFUSED_STATUS, `${comment} (redirect ${status} refused)`];
+  }
+  return [status || 500, comment];
 }
 
 /**
@@ -240,7 +269,7 @@ async function tryAqi(lat, lon, options = {}) {
   try {
     location = await findNearestLocation(lat, lon, apiKey);
   } catch (err) {
-    recordServiceCall(SERVICE_NAME, err?.response?.status || 500, "locations search failed");
+    recordServiceCall(SERVICE_NAME, ...failureRecord(err, "locations search failed"));
     return null;
   }
   if (!location) {
@@ -253,7 +282,7 @@ async function tryAqi(lat, lon, options = {}) {
   try {
     measurements = await getLatestMeasurements(location.id, apiKey);
   } catch (err) {
-    recordServiceCall(SERVICE_NAME, err?.response?.status || 500, `latest measurements failed for location ${location.id}`);
+    recordServiceCall(SERVICE_NAME, ...failureRecord(err, `latest measurements failed for location ${location.id}`));
     return null;
   }
 
