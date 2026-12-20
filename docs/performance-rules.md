@@ -343,8 +343,9 @@ not measured, so a [Pi kiosk] or [7" shell] label here covers Chromium kiosks on
   of `ui/sheetWarmup.js`). Even so the first opening since load stays costlier than master on a
   Pi 4 with the 7" panel (one to two missed frames, up to one more than master in median; ROADMAP,
   "The 7" overlay layout: three measured costs…", item 1, November 2026), and on the Pi 3B slower
-  than the control (Conditions 368–376 against 256–296 ms; Pi 3B, indicative, November 2026):
-  measure it apart. [7" shell] Status: `ui/sheetWarmup.js`, `test/sheetWarmup.test.js`.
+  than the control (Conditions 368–376 against 256–296 ms in November 2026, then 360–504 against
+  240–304 ms in December 2026; Pi 3B, indicative): measure it apart. [7" shell] Status:
+  `ui/sheetWarmup.js`, `test/sheetWarmup.test.js`.
 - **Under `prefers-reduced-motion`, every switch applies in one frame**: `transition: none`, delays
   included, except Leaflet's zoom animation at 0.01 ms so that `transitionend` fires; shortened
   durations still run. 40 switches out of 40 under 120 ms (median 53.0 ms; bench measurement, Pi 4
@@ -669,7 +670,9 @@ against this repository are marked *(unverified)*.
   (`useMemo` or a frozen module constant), and values that change at gesture rate kept out of React
   state. Both came from a code audit; CLAUDE.md already covers default props (`NO_ALERTS`,
   `test/react19Guards.test.js`), and the React Compiler memoises most literals.
-- **No rule on the Pi 3B's display-controller (DLIST) allocation errors**: their cause is open.
+- **No rule on the Pi 3B's display-controller (DLIST) allocation errors**: their cause was not
+  established (ROADMAP, "Closed without an established cause: the display controller's allocation
+  errors").
 - **Two graphics-memory candidates.** A Pi 3 graphics-memory watch (failed vc4 allocations, none
   expected, and the buffer-object peak against the control) is bench surveillance, indicative since
   the Pi 3B never blocks; its failed-allocation check is kept in [Graphics memory](#graphics-memory)
