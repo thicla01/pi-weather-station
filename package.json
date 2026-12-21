@@ -10,11 +10,11 @@
   "author": "Eric Lewin",
   "license": "MIT",
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.17.0",
+    "@anthropic-ai/sdk": "^1.20.0",
     "axios": "^1.22.0",
     "body-parser": "^2.4.0",
     "express": "^5.3.0",
-    "express-rate-limit": "^8.7.5",
+    "express-rate-limit": "^8.7.6",
     "open": "^11.0.0",
     "pngjs": "^7.0.0"
   },
