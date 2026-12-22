@@ -119,7 +119,10 @@ const { recordClient } = require("./clientTracker");
 const { getDebugInfo, getCpuTemp, getFanSpeed, logSecurityEvent, initServerInfo } = debugCtrl;
 const { getWeatherSummary } = aiSummaryCtrl;
 const { checkForUpdate, clearCache: clearUpdateCache } = require("./updateChecker");
-const rateLimit = require("express-rate-limit");
+// The named export: since express-rate-limit 8.7.6 the default one (what a
+// bare require() returns) is deprecated, logs a DeprecationWarning at its
+// first call and goes away in the next major.
+const { rateLimit } = require("express-rate-limit");
 const { socketPeerKeyGenerator } = require("./rateLimitKey");
 const { securityHeaders } = require("./securityHeaders");
 const { terminalErrorHandler } = require("./errorHandler");
