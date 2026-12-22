@@ -439,6 +439,57 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   "Dependency batch of 2026-12-19". CI only: nothing changes on a Pi. (PR #480)
 
 ### Changed (dependency maintenance, 2026-12)
+- **Dependency maintenance, 2026-12-22.** Four Dependabot PRs from the weekly run of 2026-12-21,
+  merged on master `4bb6c984`; **client bundle rebuilt** (one file) and one line of server code
+  changed for a deprecation the batch brought in. Each PR was verified after the merge in a
+  throwaway tree, one merge commit per stage, starting from the committed bundle rebuilt
+  byte-identical.
+  - **Server (PR #484):** `@anthropic-ai/sdk` 1.17.0 → 1.20.0, `express-rate-limit` 8.7.5 →
+    8.7.6. **The SDK timeout now covers the read of the reply body** (announced in the 1.20.0
+    notes): against a local fake Anthropic server, under Node 22 and Node 24, a body that stalls
+    after the headers fails the call after about 60 s (two attempts of 30 s) instead of about
+    600 s, which closes the follow-up left open by the batch of 2026-12-19. The other 32 scenarios
+    of that harness and the ten played through the real handler give the same results as with
+    1.17.0 (the request is byte-identical apart from the SDK's version headers; a reply cut on
+    the way is still sent again once). Two real Claude calls answered 200.
+    **express-rate-limit 8.7.6 deprecates its default export**, the function a bare
+    `require("express-rate-limit")` returns: the server logged a `DeprecationWarning`
+    (`WRN_ERL_DEPRECATED_DEFAULT_EXPORT`) at every start, and the warning says the next major
+    removes that export. `server/index.js` now takes the named export `rateLimit`, the function
+    the default one wraps, which 8.7.5 has too: no warning at start. The limiter itself answers
+    the same (status, `RateLimit-*` headers and the 429 body over five requests against a limit
+    of three, old and new side by side). Its key generator (`ipKeyGenerator`, which
+    `socketPeerKeyGenerator` calls) gives the same key for 16 of the 18 address forms tried; the
+    two that change are spellings of the obsolete IPv4-translated notation (`::ffff:0:a.b.c.d`),
+    now keyed by their IPv4 address.
+  - **Client, build tools (PR #485):** `eslint-plugin-jsdoc` 65.7.3 → 65.8.2, `postcss` 8.5.34 →
+    8.5.35, `webpack-cli` 7.3.1 → 7.3.3. With this PR alone the bundle is byte-identical. Lint
+    stays at 0 errors / 0 warnings, the resolved ESLint configuration is identical, and five
+    deliberately faulty fixtures draw the same 155 messages before and after (32 of the 34 jsdoc
+    rules that are on).
+  - **Client, runtime (PR #486):** `@babel/core` 8.1.5 → 8.1.7 (the presets stay at 8.1.5),
+    `i18next` 27.2.11 → 27.2.12. With the Babel change alone the bundle is byte-identical, so
+    the output of Babel and of the React Compiler does not move. The 912 bytes the bundle gains
+    here all come from i18next: its code differs in ten places, the rest of the diff is the
+    minifier renaming identifiers. Every leaf of the three locale files (434 each) and 39 language
+    scenarios (browser and stored codes, with region, case and hostile values) resolve the same
+    as with 27.2.11, and the live switch FR → EN → ES → FR works. 27.2.12 is still inside two
+    medium advisories of the i18next repository (fixed in 27.2.13 and 27.2.16) that the app does
+    not reach: see ROADMAP, "Dependency batch of 2026-12-19".
+  - **Client, charts (PR #487):** `react-chartjs-2` 5.3.1 → 6.0.0, a major. What it removes is
+    the CommonJS build; the bundle already took the ES module build, whose code is the same
+    apart from its formatting and one call (`createElement` instead of `jsx` for the canvas
+    element): +1 byte in the bundle, in that one function. The bundle from before the batch and
+    the new one side by side in a browser (1280×800, same data): the six chart states (24 hours
+    and 5 days × temperature, wind, precipitation) are identical to the pixel, with the same
+    scales, ticks, hover map and tooltips (619 values compared, none differs). With the new
+    bundle the six also draw in the 7" forecast view (800×480).
+  - **Rebuilt `client/dist`:** `bundle.min.js` 1 896 806 → 1 897 719 bytes; the 12 other files,
+    the lazy chunk and the licence file included, are unchanged. Built twice, byte-identical.
+    The 1564 tests pass under Node 22 and Node 24 before the batch, after the server PR and at
+    the end.
+  - **Rollout:** server dependencies changed, so each Pi needs the in-app updater (or
+    `npm ci --omit=dev` after the pull), then a kiosk reload to show the new bundle.
 - **Dependency maintenance, 2026-12-19.** Three Dependabot PRs from the weekly run of 2026-12-14,
   then a security patch that Dependabot opened while they were being merged; no application code
   touched, **client bundle rebuilt** (two files). Each of the three was verified on master
