@@ -301,10 +301,10 @@ function buildClaudeRequest(prompt, hasRadar) {
   default is 2) so a transient overload can't fan one request into
   three, and a 30 s timeout (`CLAUDE_TIMEOUT_MS`), a deliberate exception
   to the project's 10 s outbound rule since a generated reply with
-  thinking takes longer than a data fetch. With the installed SDK
-  (1.17.0, and 1.12.0 before it) the timeout bounds the wait for the
-  response headers, not the read of the body (see the SDK 1.17.0 item
-  below).
+  thinking takes longer than a data fetch. Since SDK 1.20.0 the timeout
+  also bounds the read of the reply body; with 1.17.0, and 1.12.0 before
+  it, it bounded the wait for the response headers only (see the two SDK
+  items below).
 - **SDK 1.x (since 2026-11-16, 0.131.0 → 1.6.0).** The SDK sends API
   version `2026-10-21` (it sent `2023-06-01`) and the key as
   `Authorization: Bearer <key>` instead of `x-api-key`. A proxy or
@@ -324,17 +324,28 @@ function buildClaudeRequest(prompt, hasRadar) {
   summary can be two billed calls where the quota counter records at
   most one (none when the second attempt fails too) and the billed-call
   ceiling, which counts remote requests only, at most one. Measured
-  against a local fake server: a body that stalls after the headers
-  holds the call for about 600 s (two reads of 300 s, the runtime's own
-  body timeout), where 1.12.0 gave up after 300 s; the kiosk's request
-  can stay pending that long, since neither the client code nor the
-  server puts a deadline on `/api/weather-summary` (the browser's own
-  limits were not measured). SDK 1.20.0 applies `timeout` to the read of
-  the body. The request (apart from the SDK version in two headers) and
+  against a local fake server: with 1.17.0 a body that stalled after the
+  headers held the call for about 600 s (two reads of 300 s, the
+  runtime's own body timeout), where 1.12.0 gave up after 300 s, and the
+  kiosk's request stayed pending that long, since neither the client
+  code nor the server puts a deadline on `/api/weather-summary` (the
+  browser's own limits were not measured). SDK 1.20.0 ended that (next
+  item). The request (apart from the SDK version in two headers) and
   the handling of errors 400, 401, 429, 500 and 529 are unchanged; the
   comment recorded for a connection that fails before any reply now
   names the host and the cause (a reply cut on the way is recorded as
   `Connection error.`).
+- **SDK 1.20.0 (since 2026-12-22, 1.17.0 → 1.20.0).** `timeout` now
+  applies to the read of the reply body. Against the same local fake
+  server, under Node 22 and Node 24: a body that stalls after the headers
+  ends each attempt after 30 s, so the call fails after about 60 s (two
+  attempts) where 1.17.0 held it for about 600 s, and the service status
+  records a 500 with `Timed out reading the response body.`. The other 32
+  scenarios of that harness (the request apart from the SDK version in
+  two headers, the replies, errors 400 to 529, a connection that fails
+  or is cut, a server that never answers, the key forms) and the ten
+  played through the real handler give the same results as with 1.17.0;
+  a reply cut on the way is still sent again once.
 
 **Reading the reply.** `classifyClaudeReply()` reads the content blocks by
 `type`, never by position: a Haiku 5.5 reply can open with `thinking`
