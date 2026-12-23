@@ -14,6 +14,7 @@ import { useSunTimes } from "~/hooks/useSunTimes";
 import { placeLabelFromAddress } from "~/ui/placeLabel";
 import { startPlaceLookup } from "~/ui/placeLookup";
 import { START_ZOOM_STORAGE_KEY, DEFAULT_START_ZOOM } from "~/ui/startMapZoom";
+import { DEFAULT_RADAR_SOURCE, RADAR_SOURCE_VALUES } from "~/ui/radarSources";
 import axios from "axios";
 import tzlookup from "tz-lookup";
 
@@ -176,7 +177,6 @@ const AUTO_SELECT_TAB_STORAGE_KEY = "autoSelectTab";
 const SHOW_ALERT_RING_STORAGE_KEY = "showAlertRing";
 const HIDE_RADAR_LEGEND_STORAGE_KEY = "hideRadarLegend";
 const RADAR_SOURCE_STORAGE_KEY = "radarSource";
-const RADAR_SOURCE_VALUES = ["rainviewer", "eccc"];
 // The unfilled-key placeholder settings.example.json ships for every API key.
 // aiSummaryCtrl's /api/weather-summary treats it exactly like a missing key.
 const ANTHROPIC_KEY_PLACEHOLDER = "key";
@@ -942,13 +942,16 @@ function AppStateProvider({ children }) {
   // useAutoTabSelector via UiPrefsContext.
   const [autoSelectTab, setAutoSelectTab] = useState(false);
   const [hideRadarLegend, setHideRadarLegend] = useState(false);
-  // Visual radar source on the map. "rainviewer" (default) keeps the existing
-  // CDN-cached PNG tiles + timeline scrubber; "eccc" swaps to Environment
-  // Canada's WMS for fresher (6-min) Canadian-authority radar at the cost of
-  // the timeline (ECCC's WMS time-dimension support is a Phase B item). The
-  // server-side radar analyzer always uses RainViewer regardless — this
-  // setting only affects the visible tile layer.
-  const [radarSource, setRadarSource] = useState("rainviewer");
+  // Visual radar source on the map (ui/radarSources.js). "rainviewer"
+  // (default) keeps the existing CDN-cached PNG tiles + timeline scrubber;
+  // "librewxr" draws the same kind of frames from LibreWXR's public
+  // instance (RainViewer's v2 contract, plus 60 min of nowcast frames on
+  // the timeline); "eccc" swaps to Environment Canada's WMS for fresher
+  // (6-min) Canadian-authority radar at the cost of the timeline (ECCC's
+  // WMS time-dimension support is a Phase B item). The server-side radar
+  // analyzer always uses RainViewer regardless — this setting only
+  // affects the visible tile layer.
+  const [radarSource, setRadarSource] = useState(DEFAULT_RADAR_SOURCE);
   // Sun times: today's sunrise / sunset, and the full sunrise-sunset.org
   // payloads for today AND tomorrow (SunDetailsPopover). A failed refresh
   // keeps the values that are still right and is tried again within
@@ -1112,7 +1115,7 @@ function AppStateProvider({ children }) {
   }, []);
 
   /**
-   * Save radar source preference (rainviewer | eccc).
+   * Save radar source preference (rainviewer | librewxr | eccc).
    *
    * @param {string} newVal
    */

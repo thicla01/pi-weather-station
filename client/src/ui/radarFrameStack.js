@@ -77,13 +77,16 @@
 //     ["f12", "f13"] → [null, "f13"] → ["f14", "f13"], 2 layers at most.
 //     The rule is narrow on purpose: a new frame list, a displayed frame
 //     that changed to one not already mounted, a frame shown before (not
-//     the first load), an inactive window, the RainViewer source, and a
-//     zoom at which the radar is drawn (RADAR_MAX_ZOOM). A timeline step
+//     the first load), an inactive window, a frame source (RainViewer or
+//     LibreWXR, ui/radarSources.js), and a zoom at which the radar is
+//     drawn (RADAR_MAX_ZOOM). A timeline step
 //     never holds: a scrub 11 → 12 lands on a frame that is already
 //     loaded, and hiding the timeline while parked off "now" must show
 //     "now" at once, not keep a frame up to 2 h old with no time label.
 //     The hold ends early when the window turns active or the source or
-//     the zoom no longer draws RainViewer radar. Request cost in the
+//     the zoom no longer draws frame radar. A switch between two frame
+//     sources ends it too: WeatherMap hands no frame list (hence no
+//     target frame) until the new source's index has arrived. Request cost in the
 //     normal case: the new frame's tiles once, as the url change fetched
 //     them; the held layer requests nothing more unless the view moves
 //     (or one of its refused tiles comes due for its cooldown retry).
@@ -94,6 +97,7 @@
 // test/radarFrameStack.test.js runs the real module under `node --test`.
 
 const { RADAR_TILE_COOLDOWN_MS } = require("./radarTileCooldown");
+const { isFrameRadarSource } = require("./radarSources");
 
 /** Frames mounted on each side of the playhead while the window is active. */
 const RADAR_PRELOAD_REACH = 2;
@@ -246,7 +250,7 @@ function radarDrawnAtZoom(zoom, maxZoom = RADAR_MAX_ZOOM) {
  * @param {?string} input.targetPath - Frame the playhead now resolves to.
  * @param {ReadonlyArray<?string>} input.mountedPaths - Slot contents before this render.
  * @param {boolean} input.windowActive - The frame window is active (timeline playing or parked off "now").
- * @param {string} input.source - Radar source ("rainviewer" or "eccc").
+ * @param {string} input.source - Radar source (a frame source, ui/radarSources.js, or "eccc").
  * @param {number} input.zoom - Current map zoom.
  * @returns {boolean} True to hold `shownPath`.
  */
@@ -260,7 +264,7 @@ function shouldHoldRadarFrame({
   zoom,
 }) {
   return Boolean(framesChanged)
-    && source === "rainviewer"
+    && isFrameRadarSource(source)
     && !windowActive
     && radarDrawnAtZoom(zoom)
     && shownPath != null
@@ -272,7 +276,7 @@ function shouldHoldRadarFrame({
 /**
  * Whether a refresh hold already in place goes on in this render. It
  * ends at once when the window turns active (playback or scrubbing takes
- * over), the source is no longer RainViewer, the zoom leaves the range
+ * over), the source is no longer a frame source, the zoom leaves the range
  * where radar is drawn (nothing to keep on screen), or the playhead is
  * back on the held frame. Its normal ends (the new frame loaded, the
  * deadline) are WeatherMap's timers.
@@ -281,7 +285,7 @@ function shouldHoldRadarFrame({
  * @param {?string} input.held - Frame currently held, or null.
  * @param {?string} input.targetPath - Frame the playhead now resolves to.
  * @param {boolean} input.windowActive - The frame window is active.
- * @param {string} input.source - Radar source ("rainviewer" or "eccc").
+ * @param {string} input.source - Radar source (a frame source, ui/radarSources.js, or "eccc").
  * @param {number} input.zoom - Current map zoom.
  * @returns {boolean} True to keep holding `held`.
  */
@@ -289,7 +293,7 @@ function keepsRadarHold({ held, targetPath, windowActive, source, zoom }) {
   return held != null
     && targetPath != null
     && targetPath !== held
-    && source === "rainviewer"
+    && isFrameRadarSource(source)
     && !windowActive
     && radarDrawnAtZoom(zoom);
 }

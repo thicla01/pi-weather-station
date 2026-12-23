@@ -274,6 +274,7 @@ test("shouldHoldRadarFrame: each condition alone prevents the hold", () => {
   assert.equal(shouldHoldRadarFrame(refresh({ mountedPaths: ["/f12", "/f13"] })), false, "new frame already mounted");
   assert.equal(shouldHoldRadarFrame(refresh({ windowActive: true })), false, "playback / parked off now");
   assert.equal(shouldHoldRadarFrame(refresh({ source: "eccc" })), false, "ECCC source");
+  assert.equal(shouldHoldRadarFrame(refresh({ source: "librewxr" })), true, "LibreWXR is a frame source too");
   assert.equal(shouldHoldRadarFrame(refresh({ zoom: 13 })), false, "radar not drawn above zoom 12");
   assert.equal(shouldHoldRadarFrame(refresh({ zoom: 12 })), true, "zoom 12 still draws radar");
 });
@@ -318,6 +319,7 @@ test("keepsRadarHold: an ongoing hold ends when playback, ECCC or a zoom past th
   assert.equal(keepsRadarHold({ ...held, held: null }), false, "no hold");
   assert.equal(keepsRadarHold({ ...held, windowActive: true }), false, "play pressed / scrubbed off now");
   assert.equal(keepsRadarHold({ ...held, source: "eccc" }), false, "switched to ECCC");
+  assert.equal(keepsRadarHold({ ...held, source: "librewxr" }), true, "LibreWXR is a frame source too");
   assert.equal(keepsRadarHold({ ...held, zoom: 13 }), false, "zoomed past the radar's range");
   assert.equal(keepsRadarHold({ ...held, targetPath: "/f12" }), false, "back on the held frame");
   assert.equal(keepsRadarHold({ ...held, targetPath: null }), false, "no frame to show");

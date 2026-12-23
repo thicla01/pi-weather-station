@@ -1120,9 +1120,17 @@
 
 /* Phase 6: kept in lock-step with .grid4's bumped 840 breakpoint so
  * Source radar + Brightness only rejoin the grid row once it's genuinely
- * 4 columns wide. */
+ * 4 columns wide. Source radar then takes two of the four columns: with
+ * three sources (RainViewer / LibreWXR / ECCC) its seg needs about
+ * 210 px, and one column is 160 to 215 px between 840 and about 1040 px
+ * of viewport width, where the third button stood outside the track. The
+ * helper under LibreWXR also reads in half the lines. Brightness goes to
+ * the next row. */
 @media (min-width: 840px) {
-  .gridLocationHardware > :nth-child(3),
+  .gridLocationHardware > :nth-child(3) {
+    grid-column: span 2;
+  }
+
   .gridLocationHardware > :nth-child(4) {
     grid-column: auto;
   }

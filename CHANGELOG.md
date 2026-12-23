@@ -8,6 +8,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- **LibreWXR as a radar source for the map (opt-in, per device).** Settings → Configuration & API
+  keys → Location & hardware → Radar source gains a third choice next to RainViewer (still the
+  default) and ECCC: [LibreWXR](https://librewxr.net/), an open-source radar server that speaks
+  RainViewer's v2 API, through its author's free public instance. The map then draws LibreWXR's
+  frames with the same timeline, legend, frame window, refresh hold and failed-tile cooldown, and
+  the timeline's forecast zone, empty since RainViewer's free tier stopped sending nowcast frames,
+  runs to +60 min again (12 past frames, 6 forecast frames). The source chip reads "LibreWXR", the
+  map credits "LibreWXR (librewxr.net)" as plain text, and the Settings panel credits the agencies
+  behind its composite under the control. What does not change: the radar analysis (rings, trends,
+  the `RADAR` alert, the nowcast line, the AI summary) reads RainViewer whatever the map shows,
+  the nowcast line's "radar unavailable" fallback still follows RainViewer's newest frame, and the
+  layer keeps RainViewer's zoom geometry (LibreWXR's deeper tiles are not used). LibreWXR's
+  "Universal Blue" is not RainViewer's (steps of 5 dBZ, about one step hotter between 15 and
+  40 dBZ), so the legend's scale shows LibreWXR's own colours while it is selected. Its public
+  instance is a volunteer's best-effort service, "not for safety-critical use", which is why it is
+  opt-in: [`docs/librewxr-radar.md`](docs/librewxr-radar.md) has its terms, the measurements and
+  the follow-ups (none started). New `client/src/ui/radarSources.js` and
+  `test/radarSources.test.js`; a frame whose path could move a tile URL off its host is now
+  dropped, for both frame sources. In the Settings panel the radar source control takes two of the
+  four columns on wide screens (its third button stood outside the track between 840 and about
+  1040 px of width); Brightness moves to the next row there.
 - **Kiosk-performance rules, written down (developer documentation; nothing changes on a kiosk).**
   The measurements of October–November 2026 on a Pi 4 and a Pi 3B with the 7" panel, and the
   incidents before them, had left their lessons scattered: in CHANGELOG and ROADMAP entries, in

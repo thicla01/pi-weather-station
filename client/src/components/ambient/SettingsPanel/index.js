@@ -846,12 +846,21 @@ const SectionConfig = ({ ctx, lang, remote }) => {
               "Vacío = geolocalización automática.")}
           />
         )}
+        {/* The radar the MAP draws (ui/radarSources.js); the server's
+          * radar analysis reads RainViewer whatever is picked here. The
+          * helper under LibreWXR says so, and credits the agencies
+          * behind its composite: the map's attribution strip only has
+          * room for LibreWXR itself. */}
         <Seg
           label={lbl(lang, "Radar source", "Source radar", "Fuente radar")}
-          options={[{ v: "rainviewer", l: "RainViewer" }, { v: "eccc", l: "ECCC" }]}
+          options={[{ v: "rainviewer", l: "RainViewer" }, { v: "librewxr", l: "LibreWXR" }, { v: "eccc", l: "ECCC" }]}
           value={radarSource || "rainviewer"}
           onChange={saveRadarSource}
           disabled={remote}
+          helper={radarSource === "librewxr" ? lbl(lang,
+            "Open-source radar (librewxr.net) with a 60-min forecast on the timeline. Data: NOAA, Environment Canada, EUMETNET, ECMWF and other national services. Radar alerts still use RainViewer.",
+            "Radar libre (librewxr.net) avec une prévision de 60 min sur la chronologie. Données : NOAA, Environnement Canada, EUMETNET, ECMWF et d'autres services nationaux. Les alertes radar utilisent toujours RainViewer.",
+            "Radar de código abierto (librewxr.net) con un pronóstico de 60 min en la línea de tiempo. Datos: NOAA, Environment Canada, EUMETNET, ECMWF y otros servicios nacionales. Las alertas de radar siguen usando RainViewer.") : undefined}
         />
         {brightnessAvailable ? (
           <BrightnessSlider
@@ -1677,7 +1686,7 @@ const StartZoomRow = ({ currentMapZoom, lang }) => {
   );
 };
 
-const Seg = ({ label, options, value, onChange, disabled }) => (
+const Seg = ({ label, options, value, onChange, disabled, helper }) => (
   <div className={`${styles.seg} ${disabled ? styles.segDisabled : ""}`}>
     {label ? <div className={styles.segLabel}>{label}</div> : null}
     <div className={styles.segTrack}>
@@ -1693,6 +1702,7 @@ const Seg = ({ label, options, value, onChange, disabled }) => (
         </button>
       ))}
     </div>
+    {helper ? <div className={styles.fieldHelper}>{helper}</div> : null}
   </div>
 );
 

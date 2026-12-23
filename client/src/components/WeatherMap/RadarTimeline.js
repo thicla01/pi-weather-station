@@ -92,7 +92,7 @@ function formatTickLabel(offsetMin) {
  * --past-frac set inline below. Auto-hides when no frames are loaded.
  *
  * @param {object} props
- * @param {Array} props.frames Combined past+nowcast frame list from RainViewer
+ * @param {Array} props.frames Combined past+nowcast frame list of the frame source (RainViewer or LibreWXR)
  * @param {number} props.currentIdx Resolved index into `frames`
  * @param {(idx: number) => void} props.onScrub Called with a 0-based integer
  *   index into `frames` (already clamped to 0..frames.length-1) whenever the
@@ -101,6 +101,8 @@ function formatTickLabel(offsetMin) {
  * @param {boolean} props.dark Dark-palette variant
  * @param {boolean} props.compact Short-screen variant (7" kiosk) — shortens the source chip
  * @param {boolean} props.sourceStale Last frame-list refresh failed — chip flips to the warn tone
+ * @param {string} [props.sourceName] Name on the source chip: the frame
+ *   source the frames come from (ui/radarSources.js frameSourceLabel)
  * @param {boolean} [props.shellLive] Overlay shell only: LayoutPi's
  *   overlay shell keeps the scrubber mounted outside MIN: false there,
  *   which makes it inert (hidden by the overlay shell's rules in
@@ -138,6 +140,7 @@ const RadarTimeline = ({
   dark,
   compact,
   sourceStale,
+  sourceName = "RainViewer",
   shellLive,
   shellEngaged,
   onShellEngage,
@@ -242,8 +245,8 @@ const RadarTimeline = ({
   // Now-tag chip — never a bare "−6 min" (audit F8). The forecast state
   // keys off the frame KIND, not the offset sign: a nowcast frame stays
   // extrapolated data even once the wall clock catches up to its
-  // timestamp (RainViewer generates +10/+20/+30 from its own run time,
-  // which trails the kiosk clock), so it keeps the dashed chip rather
+  // timestamp (the source generates its +10, +20… frames from its own
+  // run time, which trails the kiosk clock), so it keeps the dashed chip rather
   // than masquerading as an observation. Conversely a past frame with a
   // small positive offset (clock skew) clamps to "now" instead of
   // producing "il y a −2 min".
@@ -271,16 +274,16 @@ const RadarTimeline = ({
     ? Math.round(((frames[0].time + frames[lastPastIdx].time) / 2 - nowSec) / 60)
     : 0;
 
-  // Source chip — RainViewer cadence measured from the actual frame
-  // spacing (10 min nominally, but derived so an upstream change
-  // never leaves a stale hardcode). Shortened on the 7" kiosk and
-  // narrow (mobile) layouts.
+  // Source chip — the frame source's name and its cadence, measured
+  // from the actual frame spacing (10 min nominally, but derived so an
+  // upstream change never leaves a stale hardcode). Shortened on the 7"
+  // kiosk and narrow (mobile) layouts.
   const cadenceMin = frames.length > 1
     ? Math.max(1, Math.round((frames[1].time - frames[0].time) / 60))
     : null;
   const sourceLabel = compact || cadenceMin == null
-    ? "RainViewer"
-    : `RainViewer · ${cadenceMin} min`;
+    ? sourceName
+    : `${sourceName} · ${cadenceMin} min`;
 
   return (
     <div
@@ -424,6 +427,7 @@ RadarTimeline.propTypes = {
   dark: PropTypes.bool,
   compact: PropTypes.bool,
   sourceStale: PropTypes.bool,
+  sourceName: PropTypes.string,
   shellLive: PropTypes.bool,
   shellEngaged: PropTypes.bool,
   onShellEngage: PropTypes.func,

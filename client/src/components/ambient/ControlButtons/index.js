@@ -8,6 +8,7 @@ import {
   AlertsContext,
 } from "~/AppContext";
 import { piShellVariant, priorityViewsEnabled } from "~/ui/piLayout";
+import { isFrameRadarSource } from "~/ui/radarSources";
 import PlacesPopover from "~/components/ambient/PlacesPopover";
 import DockOverflowMenu from "~/components/ambient/DockOverflowMenu";
 import useTapGuard from "~/hooks/useTapGuard";
@@ -106,7 +107,7 @@ const FORECAST_VIEW_ICON = <InlineIcon icon={chartColumnIcon} />;
  * views), the buttons are 44 px targets (`--ctrl-btn-size`, set on the
  * overlay shell's dock by BottomDock/styles.css) and four of them leave the
  * row for a "···" overflow menu (`DockOverflowMenu`) after the System group:
- * marker, legend (RainViewer only), and the localhost + DEBUG analysis-rings
+ * marker, legend (frame radar sources only), and the localhost + DEBUG analysis-rings
  * and debug-panel toggles. The update button stays in the row. The menu rows
  * run the same actions as the buttons they replace. Every dock toast there,
  * a menu row's included, is centred over the map area the rail and dock
@@ -197,7 +198,7 @@ const ControlButtons = () => {
   };
   // Gates of the conditional buttons, shared by the row buttons and their
   // overflow-menu rows.
-  const hasLegend = radarSource === "rainviewer";
+  const hasLegend = isFrameRadarSource(radarSource);
   const hasDebugTools = isLocal && debugEnabled;
 
   // Places popover — local open state, anchored to its dock button. Kept
@@ -442,9 +443,10 @@ const ControlButtons = () => {
   // controls" — the previous play-triangle was misleading because
   // tapping doesn't start playback, it just shows the scrubber UI
   // which has its own play button inside. Hidden when radarSource
-  // is ECCC (the timeline scrubber drives RainViewer frame URLs
-  // and has no equivalent on the WMS layer).
-  const btnTimeline = radarSource === "rainviewer" ? (
+  // is ECCC (the timeline scrubber drives a frame source's URLs,
+  // RainViewer's or LibreWXR's, and has no equivalent on the WMS
+  // layer).
+  const btnTimeline = isFrameRadarSource(radarSource) ? (
     <div
       key="timeline"
       /* `data-dock-priority="secondary"` flags this button for
@@ -556,7 +558,8 @@ const ControlButtons = () => {
   // part of the gate — that state lives in WeatherMap, not in
   // AppContext, so the check was always falsy and the button
   // never rendered (latent bug since the original v2 wiring).
-  // The button now shows whenever the radar source is RainViewer;
+  // The button now shows whenever the radar source is a frame source
+  // (RainViewer or LibreWXR);
   // clicking it just flips `hideRadarLegend` regardless of whether
   // a legend is currently painted. When timestamps eventually
   // load, the legend follows the preference.

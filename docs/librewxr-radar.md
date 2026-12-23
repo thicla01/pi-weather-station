@@ -1,0 +1,164 @@
+# LibreWXR radar source
+
+[LibreWXR](https://librewxr.net/) is an open-source radar tile server (AGPL-3.0,
+[JoshuaKimsey/LibreWXR](https://github.com/JoshuaKimsey/LibreWXR)) that speaks RainViewer's v2
+API. Its author runs a free public instance at `api.librewxr.net`. Since 2026-12 the map can draw
+its radar from that instance instead of RainViewer: a third value of the per-device **Radar
+source** setting, next to RainViewer (the default) and ECCC.
+
+This is a **map-only** source, like the ECCC one (`docs/eccc-radar.md`, Phase A): the server's
+radar analysis keeps reading RainViewer whatever the map shows.
+
+Everything below that describes LibreWXR itself was read or measured on 2026-12-22 (site, terms
+of use dated 2026-11-17, repository at v1.2.0, live public instance). LibreWXR was nine months old
+then and moves fast: check again before building on a detail.
+
+## Turning it on
+
+Settings → Configuration & API keys → Location & hardware → **Radar source** → LibreWXR. The
+choice is stored per device (`localStorage.radarSource = "librewxr"`), so one kiosk can try it
+while the others stay on RainViewer. Localhost only, like the other controls of that section.
+
+## What changes on the map
+
+| | RainViewer (default) | LibreWXR |
+|---|---|---|
+| Frame index | `api.rainviewer.com/public/weather-maps.json` | `api.librewxr.net/public/weather-maps.json` |
+| Tiles | `tilecache.rainviewer.com…/512/{z}/{x}/{y}/2/1_1.png` | `api.librewxr.net…/512/{z}/{x}/{y}/2/1_1.webp` |
+| Past frames | 13, 10 min apart | 12, 10 min apart |
+| Forecast (nowcast) frames | none since at least 2026-10-10 | 6, from +10 to +60 min |
+| Timeline's source chip | RainViewer | LibreWXR |
+| Legend's precipitation scale | RainViewer's colours | LibreWXR's colours (below) |
+| Map credit | RainViewer | LibreWXR (librewxr.net) |
+
+The forecast frames are the visible gain: the timeline's forecast zone, which has had nothing to
+show since RainViewer's free tier dropped its nowcast, runs to +60 min again. The timeline draws
+those frames apart (hatched zone, "forecast" chip), and "now" is always the newest past frame
+(with one limit, "A forecast frame and its observation share one URL" below). LibreWXR
+describes its nowcast as experimental: radar extrapolated by optical flow, blended with a weather
+model.
+
+Both the index and the tiles are fetched by the browser, not proxied (no key), like RainViewer's.
+
+## What does not change
+
+- **The radar analysis.** `server/radarAnalyzerCtrl.js` reads RainViewer tiles: analysis rings,
+  trends, the `RADAR` alert, the nowcast line, the AI summary's radar paragraph and the Sense HAT
+  grid are the same in every mode. The map and the analysis can therefore disagree at the margin
+  (two composites, two sets of colours), as they already can with the ECCC source.
+- **The freshness signal.** The nowcast line's "radar unavailable" fallback follows the age of
+  RainViewer's newest frame, because its copy speaks for the analysis. With LibreWXR on the map,
+  the page still reads RainViewer's index every 10 minutes for that signal alone
+  (`ANALYZER_RADAR_SOURCE` in `client/src/ui/radarSources.js`).
+- **The zoom.** The LibreWXR layer has the RainViewer layer's geometry, prop for prop: 512 px
+  tiles, `zoomOffset -1`, `maxNativeZoom 8` (z7 in the URL), hidden past map zoom 12. LibreWXR
+  serves tiles up to z12, but using them is a zoom change and a decision of its own (follow-ups).
+  `test/radarSources.test.js` fails when the two layers' props drift apart.
+
+## Differences worth knowing
+
+### The colours are not RainViewer's
+
+Scheme 2 is called "Universal Blue" on both, but LibreWXR paints it from its own table
+(`src/librewxr/colors/color_table.csv` in its repository), in steps of 5 dBZ, while RainViewer's
+published table is a gradient. Of the 106 rain rows from −10 to 95 dBZ, one is identical.
+
+| dBZ | 10 | 15 | 20 | 25 | 30 | 35 | 40 | 45 | 50 | 55 | 60 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| LibreWXR step starts | `#88ddee` | `#0099cc` | `#0077aa` | `#005588` | `#ffee00` | `#ffaa00` | `#ff7700` | `#ff4400` | `#ee0000` | `#990000` | `#ffaaff` |
+| RainViewer at that dBZ | `#cec087` | `#88ddee` | `#00a3e0` | `#0077aa` | `#005588` | `#ffee00` | `#ffaa00` | `#ff4400` | `#c10000` | `#ffaaff` | `#ff77ff` |
+
+So the same echo looks about one step hotter on LibreWXR between 15 and 40 dBZ (30 dBZ is yellow
+there, dark blue on RainViewer) and stays red where RainViewer turns pink (55 dBZ).
+
+Consequences handled in the code:
+
+- **The legend** takes six colours of LibreWXR's table, one per analyzer level, at the same dBZ as
+  the RainViewer swatches (17, 27, 37, 42, 49, 59): `data-radar-palette="librewxr"` on the map
+  wrapper, `WeatherMap/styles.css`. Two levels span more than one step there: "light" (20-34 dBZ)
+  ends on the yellow 30-34 step, and "extreme" turns pink from 60 dBZ.
+- **The analyzer cannot read these tiles** with its RainViewer table, and does not try: with
+  smoothing on, 94 % of the painted pixels of a tile are off that table; with smoothing off, the
+  tile has six flat colours, one of them (`#0099cc`) absent from it. `OFF_PALETTE_REJECT_PIXELS`
+  would refuse every frame. Measured on four tiles of one frame (Ottawa–Montréal sector).
+
+### Not every pixel is radar
+
+RainViewer's free composite is radar. LibreWXR fills what its radar composites do not cover:
+inside the 60°S-70°N band with a satellite-derived rain estimate (NOAA RRQPE), elsewhere with
+model output (regional models, then ECMWF IFS). The forecast frames are extrapolation blended with
+a model everywhere. Over Canada and the United States the past frames are real radar: the MSC
+composite (`RADAR_1KM_RRAI`, the layer of our ECCC source, decoded back to dBZ) with MRMS filling
+gaps, and NOAA MRMS.
+
+### The public instance is a favour, not a service
+
+From its [terms of use](https://librewxr.net/terms.html) (2026-11-17): free, best-effort, no
+uptime guarantee; it may be rate-limited, throttled or taken offline without notice; it is "not
+for safety-critical use"; it is meant for ordinary interactive use, not sustained automated
+traffic; high-volume or commercial use is to be arranged with the author, or self-hosted. Output
+is CC-BY-4.0 and must be credited. It sits behind Cloudflare and publishes no rate limit (no
+`x-ratelimit-*` header on a tile; `cache-control: max-age=300` on the newest frame).
+
+That is why the source is opt-in per device and RainViewer stays the default, and why nothing on
+the server depends on it. A kiosk on LibreWXR asks it, at rest, for one index every 10 minutes and
+the tiles of each new frame; during playback, the frame window keeps at most five frames mounted
+(`ui/radarFrameStack.js`), and a refused tile is held 65 s before it is asked for again
+(`ui/radarTileCooldown.js`). Before putting a whole fleet behind one public IP on it, read the
+terms again; self-hosting is the alternative (Docker image for `linux/amd64` and `linux/arm64`;
+its sizing guide gives about 9-10 GB of RAM for all regions with one render worker and does not
+give a figure for Canada alone).
+
+### Credits
+
+The map's attribution strip credits LibreWXR by name and address, as plain text (a link would trap
+the chrome-less kiosk, `test/kioskExternalLinks.test.js`). It is shorter than the wording the terms
+give as an example ("Weather data via LibreWXR (librewxr.net)"): on the 7" panel that one stretched
+the strip under the legend chip. The terms also ask to carry the underlying agencies' credits
+through to users: the Settings panel shows them
+under the radar source while LibreWXR is selected (NOAA, Environment Canada, EUMETNET, ECMWF and
+other national services), and the full list with each agency's terms is on
+[librewxr.net](https://librewxr.net/#data-sources).
+
+## In the code
+
+- `client/src/ui/radarSources.js` — the setting's values, which of them are frame sources, each
+  one's index URL and name, and the parsing of an index (`framesFromIndex` drops an entry whose
+  path does not start with `/`: the path is appended to a fixed host, and such a path could move
+  the tile URL to another host). The index's own `host` field is not followed.
+- `WeatherMap/index.js` — `libreWxrTileUrl` and `LIBREWXR_ATTRIBUTION` next to RainViewer's, and a
+  second `<RadarTileLayer>` element with its own key. The frame list is kept with the source it
+  came from: after a switch between RainViewer and LibreWXR the map has no frame list until the
+  new index arrives, so no layer asks one host for the other's frame paths, a refresh hold cannot
+  span two sources, and the playhead goes back to "now" (the two lists have different lengths).
+- `RadarTimeline` (`sourceName`), `ControlButtons` (timeline and legend buttons for both frame
+  sources), `SettingsPanel` (the option and its helper), `ui/radarFrameStack.js` (the refresh hold
+  applies to both frame sources).
+- Tests: `test/radarSources.test.js`, plus the LibreWXR credit in `test/mapAttribution.test.js`.
+
+At page load the stored choice is applied a moment after the first render, so a kiosk on LibreWXR
+starts one RainViewer index request that it then ignores.
+
+## Follow-ups (none decided)
+
+Each is a separate decision; none is started.
+
+- **Native zoom past z7.** LibreWXR serves real tiles to z12 (checked at z9 and z11). Raising
+  `maxNativeZoom` for this source only changes the map's zoom behaviour and needs the maintainer's
+  explicit agreement, like any zoom change.
+- **Overlays drawn into the tiles**: `?arrows=` (motion arrows), `?cells=` (storm cells of 40 dBZ
+  and more, with speed and heading), `?lightning=` (GOES GLM flashes). No client animation, so
+  compatible with the kiosk-performance rules; arrows and cells always show the latest state, even
+  on a past frame.
+- **Satellite layer** (`/v2/satellite/…`, hourly global mosaic), for the days without
+  precipitation.
+- **Radar analysis on LibreWXR.** Its raw mode (scheme 255) encodes the value directly: read in
+  `src/librewxr/colors/schemes.py`, dBZ = ⌊grey / 2⌋ − 32, which matched the measured tile (greys
+  84-96 for 10-16 dBZ). It carries no rain/snow distinction. A port would also have to decide what
+  to do with pixels that are not radar. A first, risk-free step is a script that reads the same
+  frames from both sources and compares the levels obtained.
+- **Lightning near the location** from `/v2/lightning` (point and radius, GeoJSON), as an alert
+  source of its own with its own badge. Cannot be field-tested in winter.
+- **Provider status** in the Debug panel (`/health`), if the source gets used.
+- **A self-hosted instance** can load any colour table (`LIBREWXR_COLOR_SCHEMES_FILE`), RainViewer's
+  published one included.

@@ -44,6 +44,23 @@
   --map-circle-label: #594a36;
 }
 
+/* LibreWXR radar source (`data-radar-palette`, set by WeatherMap): its
+ * tiles are also scheme 2, "Universal Blue", but painted from LibreWXR's
+ * own colour table, in 5 dBZ steps (src/librewxr/colors/color_table.csv
+ * in its repository, read 2026-12-22), not from RainViewer's. The scale
+ * keeps its six analyzer levels and takes, for each, LibreWXR's colour at
+ * the same dBZ as the RainViewer token above. Two levels span more than
+ * one step there: "light" (20-34 dBZ) ends on a yellow 30-34 step, and
+ * "extreme" turns pink from 60 dBZ. docs/librewxr-radar.md. */
+.map-wrapper[data-radar-palette="librewxr"] {
+  --rc-tile-1: #0099cc; /* very light, 17 dBZ */
+  --rc-tile-2: #005588; /* light, 27 dBZ */
+  --rc-tile-3: #ffaa00; /* moderate, 37 dBZ */
+  --rc-tile-4: #ff7700; /* heavy, 42 dBZ */
+  --rc-tile-5: #ff4400; /* very heavy, 49 dBZ */
+  --rc-tile-6: #990000; /* extreme, 59 dBZ */
+}
+
 :global(.ambientRoot[data-palette="dusk"]) .map-wrapper {
   --rc-surface-2: #332e26;
   --rc-ink-3: #6c6253;
