@@ -91,6 +91,47 @@ a model everywhere. Over Canada and the United States the past frames are real r
 composite (`RADAR_1KM_RRAI`, the layer of our ECCC source, decoded back to dBZ) with MRMS filling
 gaps, and NOAA MRMS.
 
+### A forecast frame and its observation share one URL
+
+LibreWXR names a frame after its time (`/v2/radar/<unix time>`): the forecast frame for 04:50 and,
+once 04:50 has been observed, the past frame for 04:50 have the same path and the same tile URLs
+(on the live index, five of six nowcast frames were past frames 40 minutes later, paths
+unchanged). RainViewer's nowcast frames had ids of their own. Tiles are served
+`cache-control: public, max-age=300` through a CDN (Cloudflare).
+
+**In the code.** The frame slots are keyed by path, so a mounted layer would have kept the
+forecast's tiles once its frame had become an observation. The LibreWXR layer's key carries the
+kind (`forecastPaths` in `WeatherMap/index.js`): at the refresh that sees the change, the layer is
+rebuilt and asks for its tiles again.
+
+**What is left: the caches.** Measured on one tile on 2026-12-22 (times in UTC):
+
+| When | CDN copy | What the URL returned |
+|---|---|---|
+| 04:46:43 to 04:50:33, frame still a forecast | cached at 04:46:43 | the forecast image |
+| 04:50:58, frame now "past" in the index | `HIT`, age 254 s | **still the forecast image**, byte for byte |
+| 04:50:58, same tile asked past the CDN (one diagnostic request with a query string) | `MISS` | the observation, another image |
+| 04:51:59 | `EXPIRED` | the observation |
+
+So for up to 300 s after a frame turns from forecast to observation, a tile that somebody loaded
+as a forecast shortly before (through the same CDN location, with the same size, scheme, options
+and format) is still served as the observation; a browser's own cache does the same with its own
+copies. In an earlier run, where the forecast copy was more than 300 s old at the switch, the URL
+returned the observation at once.
+
+What it means on the map:
+
+- **Timeline in use** (this kiosk has loaded forecast frames): for up to five minutes after each
+  new frame, the newest observed frames can show their forecast image.
+- **At rest**: the page loads a new frame's tiles once, when its 10-minute refresh sees the
+  frame, and keeps them until the next refresh. If that load falls in the stale window for a tile
+  somebody had loaded as a forecast, the "now" image is the 10-minute forecast until the next
+  refresh. A kiosk alone on its tiles, timeline closed, is not exposed: nobody has cached a
+  forecast copy of them.
+- The radar analysis is not affected: it reads RainViewer.
+
+No cache-busting parameter is used: it would defeat the CDN of a volunteer-run instance.
+
 ### The public instance is a favour, not a service
 
 From its [terms of use](https://librewxr.net/terms.html) (2026-11-17): free, best-effort, no
@@ -159,6 +200,9 @@ Each is a separate decision; none is started.
   frames from both sources and compares the levels obtained.
 - **Lightning near the location** from `/v2/lightning` (point and radius, GeoJSON), as an alert
   source of its own with its own badge. Cannot be field-tested in winter.
+- **Reload the displayed frame once**, five minutes after a refresh, while LibreWXR is the source,
+  so a forecast copy served as the observation (above) does not stay on screen for a whole
+  10-minute cycle. One more set of tiles per cycle.
 - **Provider status** in the Debug panel (`/health`), if the source gets used.
 - **A self-hosted instance** can load any colour table (`LIBREWXR_COLOR_SCHEMES_FILE`), RainViewer's
   published one included.

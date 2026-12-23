@@ -24,7 +24,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   40 dBZ), so the legend's scale shows LibreWXR's own colours while it is selected. Its public
   instance is a volunteer's best-effort service, "not for safety-critical use", which is why it is
   opt-in: [`docs/librewxr-radar.md`](docs/librewxr-radar.md) has its terms, the measurements and
-  the follow-ups (none started). New `client/src/ui/radarSources.js` and
+  the follow-ups (none started). A known limit, measured: LibreWXR gives a forecast frame and its
+  later observation the same tile URLs, cached 300 s, so a tile loaded as a forecast shortly before
+  can still be served as the observation for up to five minutes (the layer is rebuilt when its frame
+  changes kind; the caches are not ours). New `client/src/ui/radarSources.js` and
   `test/radarSources.test.js`; a frame whose path could move a tile URL off its host is now
   dropped, for both frame sources. In the Settings panel the radar source control takes two of the
   four columns on wide screens (its third button stood outside the track between 840 and about
