@@ -78,6 +78,7 @@ import {
   ANALYZER_RADAR_SOURCE,
   frameIndexSource,
   frameIndexUrl,
+  frameRecheckDelayMs,
   frameSourceLabel,
   framesFromIndex,
   isFrameRadarSource,
@@ -235,19 +236,27 @@ const rainViewerTileUrl = (path) => `https://tilecache.rainviewer.com${path}/512
 /**
  * Tile URL template of one LibreWXR frame (librewxr.net: an open-source
  * server that speaks RainViewer's v2 tile contract; its public instance).
- * Same path shape, size, scheme number and options as the RainViewer
- * template above, as WebP (smaller than PNG; RainViewer's free tier is
- * PNG only). Scheme 2 is also named "Universal Blue" there, but its
- * colours are a table of 5 dBZ steps, not RainViewer's: the legend takes
- * its swatches from it (`data-radar-palette`, styles.css), and the
- * server's radar analyzer never reads these tiles (docs/librewxr-radar.md).
+ * Same path shape, size and scheme number as the RainViewer template
+ * above, as WebP (smaller than PNG; RainViewer's free tier is PNG only).
+ * Scheme 2 is also named "Universal Blue" there, but its colours are a
+ * table of 5 dBZ steps, not RainViewer's: the legend takes its swatches
+ * from it (`data-radar-palette`, styles.css), and the server's radar
+ * analyzer never reads these tiles (docs/librewxr-radar.md).
+ * Options `1_0`, not RainViewer's `1_1`: smoothed, with snow in the RAIN
+ * colours. LibreWXR's snow colours are a ramp of very pale blues
+ * (`#bfffff` at 10 dBZ to `#3f7fff` at 35) that all but vanish on the
+ * light basemap at the radar's 70 % opacity: on 2026-12-23, with snow
+ * over Montréal, a tile whose pixels were 99.8 % snow looked nearly empty
+ * while RainViewer and ECCC showed the same echoes plainly, up to
+ * 40 dBZ. In the rain colours they read like any echo, and they are the
+ * colours the legend shows.
  * The host is fixed: the index's `host` field is not followed.
  * test/radarSources.test.js pins this template and the layer's geometry.
  *
  * @param {string} path - Frame path from the LibreWXR index (e.g. "/v2/radar/<unix time>").
  * @returns {string} Leaflet tile URL template.
  */
-const libreWxrTileUrl = (path) => `https://api.librewxr.net${path}/512/{z}/{x}/{y}/2/1_1.webp`;
+const libreWxrTileUrl = (path) => `https://api.librewxr.net${path}/512/{z}/{x}/{y}/2/1_0.webp`;
 
 // LibreWXR's credit (its terms of use ask for one, librewxr.net/terms,
 // section 3): the name and, since it can't be a link, the address. Plain
@@ -1432,13 +1441,38 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
   // same tile URL then serves another image. The LibreWXR layer's key
   // carries the kind: a mounted layer whose frame turned from forecast to
   // observation at a refresh is rebuilt and asks for its tiles again,
-  // instead of keeping the forecast's under an "observed" label. What is
-  // left: the HTTP caches (docs/librewxr-radar.md).
+  // instead of keeping the forecast's under an "observed" label. The
+  // HTTP caches are the other half, below.
   const forecastPaths = useMemo(() => {
     const paths = new Set();
     (mapTimestamps || []).forEach((f) => { if (f.kind === "nowcast") paths.add(f.path); });
     return paths;
   }, [mapTimestamps]);
+  // The caches are handled here. LibreWXR's tiles are cached 300 s by its
+  // CDN and by browsers, so the tiles of a frame that has just turned
+  // "past" can still be the forecast's copy (measured: ui/radarSources.js
+  // FRAME_RECHECK_DELAYS_MS). At rest the page loads a new frame once and
+  // keeps it for 10 minutes, so such a copy would stay on screen as "now"
+  // for the whole cycle. Each time the list brings a new newest past
+  // frame, one timer waits until no cached forecast copy can be left
+  // (frameRecheckDelayMs: 320 s, null for RainViewer, which needs none),
+  // then names that frame: its layer, if still mounted, asks the network
+  // again for the tiles it shows and swaps the answers in place
+  // (RadarTileLayer `revalidate`), with no blank and no new layer. One
+  // more request per visible tile and per cycle, a conditional one when
+  // the browser still holds the tile; no cache-busting parameter.
+  const newestPastPath = useMemo(() => {
+    let newest = null;
+    (mapTimestamps || []).forEach((f) => { if (f.kind === "past") newest = f; });
+    return newest ? newest.path : null;
+  }, [mapTimestamps]);
+  const radarRecheckDelayMs = frameRecheckDelayMs(radarIndexSource);
+  const [radarRecheckPath, setRadarRecheckPath] = useState(null);
+  useEffect(() => {
+    if (radarRecheckDelayMs == null || newestPastPath == null) return undefined;
+    const timer = setTimeout(() => setRadarRecheckPath(newestPastPath), radarRecheckDelayMs);
+    return () => clearTimeout(timer);
+  }, [radarRecheckDelayMs, newestPastPath]);
   // "Is the playhead a live user control right now?" — the boolean that
   // gates the pin-to-now derivation below AND the transition snap further
   // down. In the v3.3 priority model the scrubber's ephemeral
@@ -2158,6 +2192,10 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
               ? (dark ? radarOpacityDark : radarOpacityLight)
               : 0}
             eventHandlers={path === pendingRadarPath ? radarHoldHandlers : undefined}
+            /* Set to this frame's path once its cached copies have
+             * expired: the layer then revalidates its tiles in place
+             * (see `radarRecheckPath` above). */
+            revalidate={path === radarRecheckPath ? path : undefined}
             tileSize={512}
             zoomOffset={-1}
             maxNativeZoom={8}

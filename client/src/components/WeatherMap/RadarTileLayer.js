@@ -8,14 +8,34 @@ import {
 } from "@react-leaflet/core";
 
 import { RADAR_TILE_MAX_RETRIES, createTileCooldown } from "~/ui/radarTileCooldown";
+import { createTileRevalidator } from "~/ui/radarTileRevalidation";
 
 // One registry for every radar layer on the page: a URL refused for one
 // frame layer must not be requested by another (the slot retargeted onto
 // the same frame on the next loop pass).
 const cooldown = createTileCooldown();
 
+// Asks the network again for a tile already on screen (ui/
+// radarTileRevalidation.js). Built on first use: the browser APIs are read
+// then, not when the module loads.
+let loadFreshTile = null;
+const freshTileLoader = () => {
+  if (!loadFreshTile) {
+    loadFreshTile = createTileRevalidator({
+      fetch: (url, init) => window.fetch(url, init),
+      createObjectURL: (blob) => URL.createObjectURL(blob),
+      revokeObjectURL: (url) => URL.revokeObjectURL(url),
+      createImage: () => document.createElement("img"),
+      createAbortController: typeof AbortController === "function" ? () => new AbortController() : undefined,
+      setTimeout: (fn, ms) => window.setTimeout(fn, ms),
+      clearTimeout: (id) => window.clearTimeout(id),
+    });
+  }
+  return loadFreshTile;
+};
+
 /**
- * Leaflet TileLayer for RainViewer radar frames whose tiles honour the
+ * Leaflet TileLayer for radar frames (RainViewer, LibreWXR) whose tiles honour the
  * shared cooldown (ui/radarTileCooldown.js): a tile URL that failed is not
  * requested again until its hold ends, and a failed tile is retried once
  * the hold ends rather than after a short fixed delay. Leaflet itself does
@@ -66,6 +86,40 @@ const CooldownTileLayer = L.TileLayer.extend({
       if (tile.isConnected && tile.getAttribute("src") === url) tile.src = url;
     }, cooldown.remaining(url));
   },
+
+  // Asks the network again for every tile the layer shows and puts each
+  // answer in the place of the tile it has, without a blank: the new image
+  // is loaded and decoded outside the document, then swapped in with the
+  // old element's class and inline style (position, size, opacity; Leaflet
+  // never reads a tile's position back). The old element is replaced,
+  // not given a new src: Leaflet's load handler on it would run
+  // _tileReady again, which fades the tile in from 0 (a blink of the whole
+  // radar) and fires `tileload` / `load`. The new element carries no
+  // handler; Leaflet prunes it like any tile (it only needs `tile.el`).
+  // A tile that is still loading, has failed, or left the layer while its
+  // answer was on the way (pruned, zoom, another url) is left alone, and so
+  // is one whose revalidation fails: the layer keeps what it shows. The
+  // tile's real URL is kept in `data-radar-url`, since a swapped-in
+  // element's src is a revoked object URL.
+  revalidateTiles() {
+    if (!this._map) return;
+    const load = freshTileLoader();
+    Object.keys(this._tiles).forEach((key) => {
+      const { el } = this._tiles[key];
+      const url = el.dataset.radarUrl || el.getAttribute("src");
+      if (!url || !/^https?:/.test(url) || !el.complete || !el.naturalWidth) return;
+      load(url).then((fresh) => {
+        const tile = this._tiles[key];
+        if (!fresh || !tile || tile.el !== el || !el.parentNode) return;
+        fresh.alt = "";
+        fresh.className = el.className;
+        fresh.style.cssText = el.style.cssText;
+        fresh.dataset.radarUrl = url;
+        el.parentNode.replaceChild(fresh, el);
+        tile.el = fresh;
+      });
+    });
+  },
 });
 
 /**
@@ -85,7 +139,10 @@ function createRadarTileLayer({ url, ...options }, context) {
 /**
  * Applies prop changes to the live layer, like react-leaflet's TileLayer:
  * opacity / zIndex through updateGridLayer, and a new `url` through
- * setUrl (a frame slot retargeted onto another frame).
+ * setUrl (a frame slot retargeted onto another frame). A `revalidate`
+ * prop that takes a new value has the layer ask the network again for the
+ * tiles it shows (CooldownTileLayer#revalidateTiles); a layer created with
+ * the prop already set does nothing, its tiles have just been requested.
  *
  * @param {object} layer - The CooldownTileLayer instance.
  * @param {object} props - Current props.
@@ -97,12 +154,15 @@ function updateRadarTileLayer(layer, props, prevProps) {
   if (props.url != null && props.url !== prevProps.url) {
     layer.setUrl(props.url);
   }
+  if (props.revalidate != null && props.revalidate !== prevProps.revalidate) {
+    layer.revalidateTiles();
+  }
 }
 
 /**
- * RainViewer radar frame layer: react-leaflet's `TileLayer` with the
- * shared tile cooldown, so a refused tile is not requested again while
- * RainViewer's per-IP rate limit is still saturated. Takes the same props
+ * Radar frame layer (RainViewer or LibreWXR): react-leaflet's `TileLayer`
+ * with the shared tile cooldown, so a refused tile is not requested again
+ * while RainViewer's per-IP rate limit is still saturated. Takes the same props
  * as react-leaflet's TileLayer; the ones WeatherMap passes are declared
  * below. `eventHandlers` is handled by react-leaflet's layer hook
  * (createTileLayerComponent → createLayerHook → useEventHandlers), as on
@@ -115,6 +175,11 @@ function updateRadarTileLayer(layer, props, prevProps) {
  * @param {object} props - Component props.
  * @param {string} props.url - Tile URL template of the frame.
  * @param {number} [props.opacity] - Layer opacity (0 hides a preloaded frame).
+ * @param {string} [props.revalidate] - When it takes a new value, the layer
+ *   asks the network again for the tiles it shows and swaps the answers in
+ *   place, without a blank (LibreWXR only: WeatherMap sets it to the
+ *   frame's path once the cached copies of a just-published frame have
+ *   expired, see `frameRecheckDelayMs` in ui/radarSources.js).
  * @param {{[event: string]: (e: object) => void}} [props.eventHandlers] - Leaflet layer
  *   events to listen to, by name (WeatherMap's refresh hold passes
  *   `loading` / `load` / `tileload` / `tileerror` / `tileunload` /
@@ -126,6 +191,7 @@ const RadarTileLayer = createTileLayerComponent(createRadarTileLayer, updateRada
 RadarTileLayer.propTypes = {
   url: PropTypes.string.isRequired,
   opacity: PropTypes.number,
+  revalidate: PropTypes.string,
   eventHandlers: PropTypes.objectOf(PropTypes.func),
   attribution: PropTypes.string,
   tileSize: PropTypes.number,

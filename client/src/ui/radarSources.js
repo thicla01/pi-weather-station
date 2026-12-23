@@ -10,7 +10,8 @@
 //     (ui/radarTileCooldown.js), with the timeline and the legend.
 //     LibreWXR (librewxr.net, open source, AGPL-3.0) serves RainViewer's v2
 //     contract, so both go through the same code; what differs is the host,
-//     the image format, the colours behind the scheme number (see
+//     the image format, the colours behind the scheme number, the snow
+//     option, a recheck of each new frame's tiles (see
 //     docs/librewxr-radar.md) and the 60 minutes of nowcast frames that
 //     RainViewer's free tier stopped sending.
 //   - ECCC GeoMet is a WMS layer with no frame list: the current image only.
@@ -48,6 +49,35 @@ const FRAME_SOURCE_LABELS = new Map([
   ["rainviewer", "RainViewer"],
   ["librewxr", "LibreWXR"],
 ]);
+
+/**
+ * How long after a frame list brought a new newest frame its tiles are
+ * asked for again, per frame source (none: never).
+ *
+ * LibreWXR names a frame after its time, so a forecast frame and, once
+ * that time is observed, the past frame share their tile URLs, and its
+ * tiles are cached 300 s (`cache-control: public, max-age=300`) by its CDN
+ * and by browsers. A tile somebody loaded as a forecast shortly before can
+ * therefore still be served as the observation: measured 2026-12-22, a
+ * copy cached 254 s earlier came back byte for byte right after the frame
+ * turned "past", and the observation 61 s later (docs/librewxr-radar.md).
+ * Any forecast copy was cached before the frame turned past, hence before
+ * the page saw it as past: 300 s after that, none is left. 20 s of margin.
+ * RainViewer's forecast frames had ids of their own: nothing to recheck.
+ */
+const FRAME_RECHECK_DELAYS_MS = new Map([
+  ["librewxr", 320_000],
+]);
+
+/**
+ * Delay before the tiles of a newly arrived newest frame are revalidated.
+ *
+ * @param {string} source - A frame source.
+ * @returns {?number} Milliseconds, or null when the source needs no recheck.
+ */
+function frameRecheckDelayMs(source) {
+  return FRAME_RECHECK_DELAYS_MS.get(source) ?? null;
+}
 
 /**
  * Whether a radar source is a frame source (frame index + per-frame tiles,
@@ -154,6 +184,7 @@ module.exports = {
   frameIndexSource,
   frameIndexUrl,
   frameSourceLabel,
+  frameRecheckDelayMs,
   framesFromIndex,
   newestPastFrameMs,
 };

@@ -164,9 +164,9 @@ test("framesFromIndex: an entry whose path could move the tile URL off its host 
   });
   assert.deepEqual(frames, [{ time: 9, path: "/v2/radar/9", kind: "past" }]);
   // What the guard is for: the template puts the path right after the host.
-  const url = new URL(`https://api.librewxr.net${frames[0].path}/512/7/37/45/2/1_1.webp`);
+  const url = new URL(`https://api.librewxr.net${frames[0].path}/512/7/37/45/2/1_0.webp`);
   assert.equal(url.host, "api.librewxr.net");
-  assert.equal(new URL("https://api.librewxr.net@elsewhere.example/v2/radar/1/512/7/37/45/2/1_1.webp").host, "elsewhere.example");
+  assert.equal(new URL("https://api.librewxr.net@elsewhere.example/v2/radar/1/512/7/37/45/2/1_0.webp").host, "elsewhere.example");
 });
 
 test("newestPastFrameMs: the last past frame in ms, forecast frames ignored", () => {
@@ -182,17 +182,21 @@ test("newestPastFrameMs: the last past frame in ms, forecast frames ignored", ()
   assert.equal(newestPastFrameMs(null), null);
 });
 
-test("client: the LibreWXR tile URL has RainViewer's path shape, size, scheme and options, as WebP", () => {
+test("client: the LibreWXR tile URL has RainViewer's path shape, size and scheme, as WebP, with snow in the rain colours", () => {
   const code = masked(MAP_FILE);
   const libre = /const libreWxrTileUrl = \(path\) => `([^`]*)`;/.exec(code);
   const rain = /const rainViewerTileUrl = \(path\) => `([^`]*)`;/.exec(code);
   assert.ok(libre, "libreWxrTileUrl template not found in WeatherMap/index.js");
   assert.ok(rain, "rainViewerTileUrl template not found in WeatherMap/index.js");
-  assert.equal(libre[1], "https://api.librewxr.net${path}/512/{z}/{x}/{y}/2/1_1.webp");
-  // Same template but for the host and the image format.
+  // `1_0`: smoothed, snow in the rain colours. LibreWXR's snow colours are
+  // very pale blues that all but vanish on the light basemap (a tile of
+  // snow looked nearly empty on 2026-12-23, docs/librewxr-radar.md), and
+  // the legend shows the rain colours.
+  assert.equal(libre[1], "https://api.librewxr.net${path}/512/{z}/{x}/{y}/2/1_0.webp");
+  // Same template but for the host, the snow option and the image format.
   assert.equal(
-    libre[1].replace("https://api.librewxr.net", "").replace(/\.webp$/, ""),
-    rain[1].replace("https://tilecache.rainviewer.com", "").replace(/\.png$/, ""),
+    libre[1].replace("https://api.librewxr.net", "").replace(/\/1_0\.webp$/, ""),
+    rain[1].replace("https://tilecache.rainviewer.com", "").replace(/\/1_1\.png$/, ""),
   );
   // Both hosts are those of the two frame indexes.
   assert.equal(new URL(libre[1].replace("${path}", "/v2/radar/1")).host, new URL(frameIndexUrl("librewxr")).host);
@@ -234,9 +238,14 @@ test("client: the LibreWXR layer has the RainViewer layer's geometry and behavio
       `${prop} differs between the two radar layers`,
     );
   }
-  // The LibreWXR layer adds no prop of its own beyond key, url and credit.
+  // Beyond key, url and credit, the LibreWXR layer adds one prop of its
+  // own: `revalidate` (test/radarTileRevalidation.test.js), which has
+  // nothing to do with the tile grid or the zoom.
   const names = (tag) => [...tag.matchAll(/\b([A-Za-z]+)=\{/g)].map((m) => m[1]).sort();
-  assert.deepEqual(names(libre), names(rain).filter((n) => n !== "attribution").concat("attribution").sort());
+  assert.deepEqual(
+    names(libre),
+    names(rain).filter((n) => n !== "attribution").concat("attribution", "revalidate").sort(),
+  );
   // The values test/rainViewerTiles.test.js pins on the first element.
   assert.equal(propText(libre, "tileSize"), "512");
   assert.equal(propText(libre, "zoomOffset"), "-1");
