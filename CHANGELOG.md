@@ -448,6 +448,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   the mobile card, none on the full-bleed desktop map). New `test/mapBackground.test.js` pins the rule, its
   token, every other stylesheet's `.leaflet-container` background and the one place a map is
   mounted. The in-app updater applies it.
+- **`docs/eccc-radar.md` re-read against the live API (documentation only, nothing changes on a
+  Pi).** The reference counted 5 radar layers and said that ECCC had no radar nowcast. GeoMet
+  serves 12, three of them an extrapolation of the composite to +72 min in 6-minute steps, listed
+  on MSC's radar page since at least October 2023; the app does not request them. Also corrected:
+  the coverage paragraph (the composite is North American and has been since at least 2020; it
+  reaches Florida, Hawaii and Puerto Rico), and the links to MSC's documentation site in that file
+  and in `readme.md`, which had moved. `ROADMAP.md` now gives the extrapolation's frame count and
+  horizon.
 
 ### Changed (Dependabot auto-merge, 2026-12)
 - **The Dependabot security auto-merge now takes its arming back when the head changes.** GitHub
