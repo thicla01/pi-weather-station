@@ -74,6 +74,16 @@ import {
   shouldHoldRadarFrame,
   withHeldFrame,
 } from "~/ui/radarFrameStack";
+import {
+  ANALYZER_RADAR_SOURCE,
+  frameIndexSource,
+  frameIndexUrl,
+  frameRecheckDelayMs,
+  frameSourceLabel,
+  framesFromIndex,
+  isFrameRadarSource,
+  newestPastFrameMs,
+} from "~/ui/radarSources";
 import { chipProductType } from "~/ui/alertLogic";
 import { alertDisplayTitle } from "~/ui/alertTitle";
 import { prefersReducedMotion } from "~/ui/systemPrefs";
@@ -222,6 +232,46 @@ const MAPBOX_ATTRIBUTION = '© <a href="https://www.mapbox.com/feedback/">Mapbox
  * @returns {string} Leaflet tile URL template.
  */
 const rainViewerTileUrl = (path) => `https://tilecache.rainviewer.com${path}/512/{z}/{x}/{y}/2/1_1.png`;
+
+/**
+ * Tile URL template of one LibreWXR frame (librewxr.net: an open-source
+ * server that speaks RainViewer's v2 tile contract; its public instance).
+ * Same path shape, size and scheme number as the RainViewer template
+ * above, as WebP (smaller than PNG; RainViewer's free tier is PNG only).
+ * Scheme 2 is also named "Universal Blue" there, but its colours are
+ * RainViewer's original table, in 5 dBZ steps, not the one RainViewer
+ * serves today (rewritten since 2024): the legend takes its swatches
+ * from it (`data-radar-palette`, styles.css), and the server's radar
+ * analyzer never reads these tiles (docs/librewxr-radar.md).
+ * Options `1_0`, not RainViewer's `1_1`: smoothed, with snow in the RAIN
+ * colours. The snow colours are a ramp of very pale blues (`#bfffff` at
+ * 10 dBZ to `#3f7fff` at 35) that all but vanish on the light basemap at
+ * the radar's 70 % opacity. They are the same on both sources (same
+ * value every 5 dBZ from 10 dBZ up); what differs is how much each one
+ * calls snow. On 2026-12-23, with snow over Montréal, same frame and
+ * tile: LibreWXR drew 99.8 % of its pixels as snow, RainViewer 46 %
+ * (24 % as rain, 29 % in its pink mixed ramp). So RainViewer's map kept
+ * a band one could read and LibreWXR's looked nearly empty, for echoes
+ * up to 40 dBZ. In the rain colours they read like any echo, and they
+ * are the colours the legend shows.
+ * The host is fixed: the index's `host` field is not followed.
+ * test/radarSources.test.js pins this template and the layer's geometry.
+ *
+ * @param {string} path - Frame path from the LibreWXR index (e.g. "/v2/radar/<unix time>").
+ * @returns {string} Leaflet tile URL template.
+ */
+const libreWxrTileUrl = (path) => `https://api.librewxr.net${path}/512/{z}/{x}/{y}/2/1_0.webp`;
+
+// LibreWXR's credit (its terms of use ask for one, librewxr.net/terms,
+// section 3): the name and, since it can't be a link, the address. Plain
+// text on purpose, like the OpenStreetMap credit above: a link would be
+// one more one-way trap on the chrome-less kiosk
+// (test/kioskExternalLinks.test.js). Kept short: on the 7" panel the
+// strip shares 490 px with the legend chip, and the terms' own example
+// wording ("Weather data via LibreWXR (librewxr.net)") reached it. The
+// agencies behind the composite are credited in the Settings panel,
+// under the radar source.
+const LIBREWXR_ATTRIBUTION = "LibreWXR (librewxr.net)";
 
 /**
  * Handles map click events from inside the MapContainer context
@@ -1219,8 +1269,18 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
     [handleMapClick]
   );
 
-  const [mapTimestamps, setMapTimestamps] = useState(null);
-  // True when the most recent RainViewer frame-list refresh failed —
+  // The frame list on the map, with the frame source it came from
+  // (ui/radarSources.js). `mapTimestamps` is that list only while it is
+  // the list of the source the map now follows: after a switch between
+  // RainViewer and LibreWXR it is null until the new source's index has
+  // arrived, so no layer ever asks one host for the other's frame paths,
+  // the slots empty and a refresh hold can't span two sources.
+  const radarIndexSource = frameIndexSource(radarSource);
+  const [radarFrameIndex, setRadarFrameIndex] = useState(null);
+  const mapTimestamps = radarFrameIndex && radarFrameIndex.source === radarIndexSource
+    ? radarFrameIndex.frames
+    : null;
+  // True when the most recent frame-list refresh failed —
   // drives the timeline's source chip into its degraded (warn) state
   // so a stale frame window is never a silent failure (Phase 3 design:
   // "no silent failure" on the freshness chip).
@@ -1304,26 +1364,32 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
     getMapApiKeyCallback().catch((err) => {
       console.log("err!", err);
     });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- initialization, runs once on mount
 
+  // Frame index: loaded on mount, every 10 minutes, and again at once when
+  // the map starts following another frame source (RainViewer ↔ LibreWXR;
+  // ECCC mode follows RainViewer's, as it always did). A response of the
+  // source the map has left is dropped (`cancelled`).
+  useEffect(() => {
+    let cancelled = false;
+    // Surface the newest *actual* (past) frame of the ANALYZER's source so
+    // NowcastLine can gate its radar-anchored calm copy on data freshness
+    // (see NowcastLine RADAR_STALE_MS): that copy speaks for the server's
+    // analysis, which reads RainViewer whatever the map shows. Forecast
+    // (nowcast) frames are future and are NOT the freshness signal.
+    const publishFreshness = (frames) => {
+      if (frames.length > 0) setRadarFrameTs(newestPastFrameMs(frames));
+    };
     const updateTimeStamps = () => {
-      getMapTimestamps()
-        .then((res) => {
-          setMapTimestamps(res);
+      getMapTimestamps(radarIndexSource)
+        .then((frames) => {
+          if (cancelled) return;
+          setRadarFrameIndex({ source: radarIndexSource, frames });
           setTimestampsStale(false);
-          // Surface the newest *actual* (past) RainViewer frame timestamp so
-          // NowcastLine can gate its radar-anchored calm copy on data
-          // freshness (see NowcastLine RADAR_STALE_MS). `.time` is UNIX
-          // seconds; we expose ms. Forecast (nowcast) frames are future and
-          // are NOT the freshness signal, so only `kind: "past"` counts.
-          if (Array.isArray(res) && res.length > 0) {
-            let newestPastSec = null;
-            for (const f of res) {
-              if (f.kind === "past" && typeof f.time === "number") newestPastSec = f.time;
-            }
-            setRadarFrameTs(newestPastSec != null ? newestPastSec * 1000 : null);
-          }
+          if (radarIndexSource === ANALYZER_RADAR_SOURCE) publishFreshness(frames);
         })
         .catch((err) => {
+          if (cancelled) return;
           console.log("err", err);
           // Keep the last good frame list on screen but flag it stale —
           // the timeline's source chip flips to the warn tone. Leave the
@@ -1331,6 +1397,19 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
           // its own once that timestamp ages past RADAR_STALE_MS.
           setTimestampsStale(true);
         });
+      // The map follows another source than the analyzer's (LibreWXR):
+      // RainViewer's index is still read, for the freshness signal alone
+      // (one small JSON per refresh). A failure leaves the last value in
+      // place, and the gate trips on its own as above.
+      if (radarIndexSource !== ANALYZER_RADAR_SOURCE) {
+        getMapTimestamps(ANALYZER_RADAR_SOURCE)
+          .then((frames) => {
+            if (!cancelled) publishFreshness(frames);
+          })
+          .catch((err) => {
+            console.log("err", err);
+          });
+      }
     };
 
     const mapTimestampsInterval = setInterval(
@@ -1339,9 +1418,10 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
     );
     updateTimeStamps(); //initial update
     return () => {
+      cancelled = true;
       clearInterval(mapTimestampsInterval);
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- initialization, runs once on mount
+  }, [radarIndexSource, MAP_TIMESTAMP_REFRESH_FREQUENCY, setRadarFrameTs]);
 
   const { latitude, longitude } = browserGeo || {};
 
@@ -1358,6 +1438,45 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
     mapTimestamps.forEach((f, i) => { if (f.kind === "past") idx = i; });
     return idx >= 0 ? idx : mapTimestamps.length - 1;
   }, [mapTimestamps]);
+  // Paths of the list's forecast (nowcast) frames. LibreWXR names a frame
+  // after its time ("/v2/radar/<unix time>"), so a forecast frame keeps
+  // its path once that time has been observed (seen 2026-12-22: five of
+  // six nowcast frames were past frames 40 min later, same paths), and the
+  // same tile URL then serves another image. The LibreWXR layer's key
+  // carries the kind: a mounted layer whose frame turned from forecast to
+  // observation at a refresh is rebuilt and asks for its tiles again,
+  // instead of keeping the forecast's under an "observed" label. The
+  // HTTP caches are the other half, below.
+  const forecastPaths = useMemo(() => {
+    const paths = new Set();
+    (mapTimestamps || []).forEach((f) => { if (f.kind === "nowcast") paths.add(f.path); });
+    return paths;
+  }, [mapTimestamps]);
+  // The caches are handled here. LibreWXR's tiles are cached 300 s by its
+  // CDN and by browsers, so the tiles of a frame that has just turned
+  // "past" can still be the forecast's copy (measured: ui/radarSources.js
+  // FRAME_RECHECK_DELAYS_MS). At rest the page loads a new frame once and
+  // keeps it for 10 minutes, so such a copy would stay on screen as "now"
+  // for the whole cycle. Each time the list brings a new newest past
+  // frame, one timer waits until no cached forecast copy can be left
+  // (frameRecheckDelayMs: 320 s, null for RainViewer, which needs none),
+  // then names that frame: its layer, if still mounted, asks the network
+  // again for the tiles it shows and swaps the answers in place
+  // (RadarTileLayer `revalidate`), with no blank and no new layer. One
+  // more request per visible tile and per cycle; no cache-busting
+  // parameter.
+  const newestPastPath = useMemo(() => {
+    let newest = null;
+    (mapTimestamps || []).forEach((f) => { if (f.kind === "past") newest = f; });
+    return newest ? newest.path : null;
+  }, [mapTimestamps]);
+  const radarRecheckDelayMs = frameRecheckDelayMs(radarIndexSource);
+  const [radarRecheckPath, setRadarRecheckPath] = useState(null);
+  useEffect(() => {
+    if (radarRecheckDelayMs == null || newestPastPath == null) return undefined;
+    const timer = setTimeout(() => setRadarRecheckPath(newestPastPath), radarRecheckDelayMs);
+    return () => clearTimeout(timer);
+  }, [radarRecheckDelayMs, newestPastPath]);
   // "Is the playhead a live user control right now?" — the boolean that
   // gates the pin-to-now derivation below AND the transition snap further
   // down. In the v3.3 priority model the scrubber's ephemeral
@@ -1520,6 +1639,18 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
     // on every frame tick. Including it would clear and re-create the
     // interval every second, which previously starved button clicks.
   }, [animateWeatherMap, mapTimestamps, radarSpeed, lastPastIdx, mapLayoutState]);
+
+  // Another frame source means another frame list: RainViewer sends 13
+  // past frames, LibreWXR 12 past and 6 nowcast, so an index kept across
+  // the switch would point at another moment (RainViewer's "now", index
+  // 12, is LibreWXR's first forecast frame). The playhead goes back to
+  // "not placed yet", and the block below anchors it on "now" when the
+  // new list arrives (prev-compare adjust-on-change, local state).
+  const [playheadIndexSource, setPlayheadIndexSource] = useState(radarIndexSource);
+  if (radarIndexSource !== playheadIndexSource) {
+    setPlayheadIndexSource(radarIndexSource);
+    setRadarFrameIdx(-1);
+  }
 
   // Initial mount: anchor the playhead at the most recent past frame
   // once the timestamps load, so the first paint shows current radar
@@ -1748,14 +1879,15 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
   // only turns on once the switch to MIN has settled. `withTimeline` is
   // never set there: each of the shell's overlays keeps one place
   // (styles.css).
+  const radarFrameSource = isFrameRadarSource(radarSource);
   const timelineAvailable = Boolean(mapTimestamps && mapTimestamps.length > 0)
-    && radarSource === "rainviewer";
+    && radarFrameSource;
   const timelineShown = timelineAvailable
     && (priorityActive
       ? timelineEngaged
       : (radarTimelineVisible && !isPiMaxView(chromeLayoutState)));
   const scrubberMounted = shellActive ? timelineAvailable : timelineShown;
-  const legendShown = Boolean(mapTimestamps) && radarSource === "rainviewer" && !hideRadarLegend;
+  const legendShown = Boolean(mapTimestamps) && radarFrameSource && !hideRadarLegend;
   // The legend's and the scrubber's props, each a value of its own here (for
   // the overlay shell): the React Compiler memoizes an element on what its
   // JSX reads, so these expressions inline would make both elements depend
@@ -1770,8 +1902,8 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
   const scrubberEngage = shellOverlays ? shellEngageTimeline : undefined;
   const scrubberOverlayRef = shellOverlays && shellElements ? shellElements.overlayRef : undefined;
 
-  // Radar frame window (RainViewer only — the ECCC WMS layer has no
-  // timeline). Each timeline step used to swap the single radar
+  // Radar frame window (frame sources only, RainViewer and LibreWXR — the
+  // ECCC WMS layer has no timeline). Each timeline step used to swap the single radar
   // TileLayer's `url`, so Leaflet dropped and re-created every visible
   // tile: the map blanked between frames, worst on wide viewports. Now
   // the mounted frames live in fixed layer slots: a step flips `opacity`
@@ -1814,8 +1946,8 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
   // visible layer. The frame shown (opacity, in the layer map below) is
   // the held one while it lasts. Stored with the slots, and like them not
   // in a playhead-snap pass; the frame list seen is updated in ECCC mode
-  // too, so switching back to RainViewer can't start a hold on a stale
-  // comparison.
+  // too, so switching back to a frame source can't start a hold on a
+  // stale comparison.
   const targetRadarPath = mapTimestamp ? mapTimestamp.path : null;
   const radarHoldState = {
     targetPath: targetRadarPath,
@@ -1843,7 +1975,12 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
   }
 
   return (
-    <div className={`${styles.mapWrapper} ${timelineShown && !shellActive ? styles.withTimeline : ""} ${legendShown ? styles.withLegend : ""}`}>
+    <div
+      className={`${styles.mapWrapper} ${timelineShown && !shellActive ? styles.withTimeline : ""} ${legendShown ? styles.withLegend : ""}`}
+      /* LibreWXR's tiles have their own colours: the legend's scale
+       * takes its swatches from them (styles.css). */
+      data-radar-palette={radarSource === "librewxr" ? "librewxr" : undefined}
+    >
       <MapContainer
         center={[latitude, longitude]}
         zoom={zoom}
@@ -1974,7 +2111,7 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
              * basemap keeps zooming up to z=18; only radar disappears. */
             maxZoom={12}
           />
-        ) : nextRadarSlots.map((path, slot) => (path ? (
+        ) : nextRadarSlots.map((path, slot) => (path ? (radarSource !== "librewxr" ? (
           /* One layer per slot (see `nextRadarSlots` above). The slot
            * key keeps each Leaflet layer alive across steps: a frame
            * keeps its slot while it stays in the window, a slot whose
@@ -2038,7 +2175,40 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
              * caps what each hidden frame keeps off-screen. */
             keepBuffer={2}
           />
-        ) : null))}
+        ) : (
+          /* The same layer for a LibreWXR frame: another host, format
+           * and credit, a key of its own (a switch of source builds new
+           * Leaflet layers instead of retargeting RainViewer's, and the
+           * attribution strip follows; the key also tells a forecast
+           * frame from an observed one, see `forecastPaths`), and the
+           * SAME opacity, hold handlers and tile geometry as the
+           * RainViewer layer above — every comment there applies.
+           * LibreWXR serves tiles past z7, but the layer keeps
+           * `maxNativeZoom` 8 all the same: a deeper native zoom is a
+           * zoom change, not part of this source.
+           * test/radarSources.test.js fails when the two layers' props
+           * drift apart. */
+          <RadarTileLayer
+            key={`librewxr-slot-${slot}${forecastPaths.has(path) ? "-forecast" : ""}`}
+            attribution={LIBREWXR_ATTRIBUTION}
+            url={libreWxrTileUrl(path)}
+            opacity={path === (radarHold ?? mapTimestamp.path)
+              ? (dark ? radarOpacityDark : radarOpacityLight)
+              : 0}
+            eventHandlers={path === pendingRadarPath ? radarHoldHandlers : undefined}
+            /* Set to this frame's path once its cached copies have
+             * expired: the layer then revalidates its tiles in place
+             * (see `radarRecheckPath` above). */
+            revalidate={path === radarRecheckPath ? path : undefined}
+            tileSize={512}
+            zoomOffset={-1}
+            maxNativeZoom={8}
+            maxZoom={12}
+            updateWhenIdle={true}
+            updateWhenZooming={false}
+            keepBuffer={2}
+          />
+        )) : null))}
         {markerIsVisible && markerPosition ? (
           /* v2.14.65: custom target icon only in nightRed mode. In every
            * other palette the default Leaflet blue teardrop pin stays —
@@ -2237,7 +2407,7 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
           the switch to MIN has settled engages its work at once
           (`onShellEngage`, one synchronous commit) and then acts normally,
           so no scrub is pinned back to "now" and lost. */}
-      {mapTimestamps && radarSource === "rainviewer" && !hideRadarLegend && chromeMounted && (
+      {mapTimestamps && radarFrameSource && !hideRadarLegend && chromeMounted && (
         <RadarLegend
           dark={dark}
           chipMode={legendChipMode}
@@ -2253,6 +2423,7 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
           dark={dark}
           compact={isSmallScreen || isNarrow}
           sourceStale={timestampsStale}
+          sourceName={frameSourceLabel(radarIndexSource)}
           shellLive={scrubberLive}
           shellEngaged={scrubberEngaged}
           onShellEngage={scrubberEngage}
@@ -2283,31 +2454,21 @@ WeatherMap.propTypes = {
 
 
 /**
- * Fetches the RainViewer frame index and returns past + nowcast frames as
- * a single time-ordered array, with each frame tagged `kind: "past" | "nowcast"`.
- * Past frames come every 10 min over the last 2 h (13 frames). Nowcast frames
- * are RainViewer's short-range precipitation forecast (it used to send 3,
- * 10 min apart); surfacing them in the timeline lets the user scrub past the
- * present moment. RainViewer has sent none since at least 2026-10-10
- * (`radar.nowcast: []`): the timeline then ends at "now", and the code for
- * the forecast zone and the "never display a forecast frame as now" guard
- * stays in place in case they come back.
+ * Fetches a frame source's index (ui/radarSources.js) and returns its past
+ * + nowcast frames as a single time-ordered array, each frame tagged
+ * `kind: "past" | "nowcast"`. Past frames come every 10 min over the last
+ * 2 h (RainViewer: 13 frames; LibreWXR: 12). Nowcast frames are the
+ * source's short-range precipitation forecast; surfacing them in the
+ * timeline lets the user scrub past the present moment. LibreWXR sends 6
+ * (10 to 60 min ahead). RainViewer used to send 3 and has sent none since
+ * at least 2026-10-10 (`radar.nowcast: []`): its timeline then ends at
+ * "now".
  *
+ * @param {string} source - Frame source ("rainviewer" or "librewxr").
  * @returns {Promise<Array<{time: number, path: string, kind: "past"|"nowcast"}>>} Combined past + nowcast frames in time order.
  */
-function getMapTimestamps() {
-  return new Promise((resolve, reject) => {
-    axios
-      .get("https://api.rainviewer.com/public/weather-maps.json")
-      .then((res) => {
-        const past = (res.data?.radar?.past ?? []).map((f) => ({ ...f, kind: "past" }));
-        const nowcast = (res.data?.radar?.nowcast ?? []).map((f) => ({ ...f, kind: "nowcast" }));
-        resolve([...past, ...nowcast]);
-      })
-      .catch((err) => {
-        reject(err);
-      });
-  });
+function getMapTimestamps(source) {
+  return axios.get(frameIndexUrl(source)).then((res) => framesFromIndex(res.data));
 }
 
 export default WeatherMap;

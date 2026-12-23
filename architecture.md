@@ -83,7 +83,7 @@ An always-on display mounted in a home, operated exclusively by touch with no ke
 
 **North** — remote browsers connect over HTTPS when `ALLOW_REMOTE=true`; remote clients have read-only access (settings writes always restricted to localhost)
 **West** — the kiosk browser on the Pi communicates via loopback, granting exclusive access to `/api/debug`, unmasked settings, and `/api/update`
-**Center** — the Pi is the gateway for all keyed APIs; no client ever reaches Tomorrow.io / Mapbox / LocationIQ / EPA AirNow / OpenAQ / Anthropic / Homebridge directly. RainViewer radar tiles and frame index (and ECCC GeoMet WMS radar when the ECCC radar source is selected) are the exception — the client fetches them directly because they require no key.
+**Center** — the Pi is the gateway for all keyed APIs; no client ever reaches Tomorrow.io / Mapbox / LocationIQ / EPA AirNow / OpenAQ / Anthropic / Homebridge directly. RainViewer radar tiles and frame index (and ECCC GeoMet WMS radar, or LibreWXR's tiles and frame index, when that radar source is selected) are the exception — the client fetches them directly because they require no key.
 **South-internet** — keyed external APIs reachable only from the Pi
 **South-LAN** — Homebridge sits on the same network (often a separate IoT VLAN); used by the optional indoor-temperature feature
 
@@ -876,6 +876,8 @@ cd ~/pi-weather-station && git pull && bash deploy/install.sh
 **Consequences:** Adds a server hop for every data fetch. Acceptable given the LAN context and 15–360 min cache TTLs.
 
 **Amended 2026-10-08:** the browser-direct exception is wider than RainViewer tiles — it covers the keyless radar sources: RainViewer tiles plus its frame index (`weather-maps.json`), and the ECCC GeoMet WMS radar layer (`geo.weather.gc.ca`) when the ECCC radar source is selected. Every *keyed* call is still proxied, so the decision stands.
+
+**Amended 2026-12-22:** the keyless radar sources now include LibreWXR's public instance (`api.librewxr.net`: frame index and tiles) when the LibreWXR radar source is selected — same reasoning, still no key. See [`docs/librewxr-radar.md`](docs/librewxr-radar.md).
 
 ---
 

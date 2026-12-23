@@ -160,6 +160,13 @@ Transparent and off-palette pixels read 0. The legend's six colours
 colour per level, at the middle of the level's dBZ range (level 1:
 of its opaque 15–19 part; level 6: of its pink 55–64 band).
 
+With the LibreWXR radar source the MAP's tiles have other colours
+(RainViewer's original "Universal Blue", in 5 dBZ steps, which
+LibreWXR still ships) and the legend
+shows those, at the same dBZ as above; the analyzer still reads
+RainViewer tiles with the table of this document. See
+[`librewxr-radar.md`](librewxr-radar.md).
+
 ### History: the NEXRAD-era scale
 
 Until 2026-10 the matcher compared each pixel to six NEXRAD colours

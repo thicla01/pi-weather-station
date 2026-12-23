@@ -13,6 +13,9 @@
 //     server/proxyCtrl.js: navigation-day-v1, the custom-light Studio style),
 //     draws on the Mapbox Streets tileset, i.e. OpenStreetMap data.
 //   - RainViewer radar frames: "RainViewer".
+//   - LibreWXR radar frames: "LibreWXR" (librewxr.net/terms, section 3,
+//     checked 2026-12-22; the agencies behind its composite are credited in
+//     the Settings panel, under the radar source).
 //   - ECCC GeoMet radar: "Environment Canada" (ECCC terms of use).
 // Mapbox also asks for linked credits, "Improve this map" and its logo
 // (wordmark): not enforced here, see ROADMAP "Leaflet attribution strip
@@ -46,6 +49,11 @@ const REQUIREMENTS = [
     source: "RainViewer radar",
     matchesUrl: (url) => /rainviewer/i.test(url),
     credits: ["RainViewer"],
+  },
+  {
+    source: "LibreWXR radar",
+    matchesUrl: (url) => /librewxr/i.test(url),
+    credits: ["LibreWXR"],
   },
   {
     source: "ECCC GeoMet radar",
@@ -212,7 +220,7 @@ test("every tile layer carries a non-empty attribution", () => {
   assert.deepEqual(bare, [], "a tile layer without an attribution string shows its data uncredited");
 });
 
-test("each map source shows the credits its terms require (© Mapbox, © OpenStreetMap, RainViewer, Environment Canada)", () => {
+test("each map source shows the credits its terms require (© Mapbox, © OpenStreetMap, RainViewer, LibreWXR, Environment Canada)", () => {
   const missing = LAYERS.flatMap((l) => missingCredits(l).map((m) => `${l.file}:${l.line} <${l.name}> — ${m}`));
   assert.deepEqual(
     missing,

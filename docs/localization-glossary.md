@@ -4,7 +4,7 @@
      Regenerate with: node tools/gen-localization-glossary.js
      Validation marks (☑) in the first column are carried forward while a row's wording is unchanged. -->
 
-**Generated** by `tools/gen-localization-glossary.js` on 2026-11-25. Re-run it after
+**Generated** by `tools/gen-localization-glossary.js` on 2026-12-22. Re-run it after
 touching a locale file or an inline `lbl()` string — every row below is derived, so a
 hand edit will be overwritten. The one exception is the **Validé** column: it is human
 review state, and the generator carries each `☑` forward only while the row still shows
@@ -21,7 +21,7 @@ Replace `☐` with `☑` when a native speaker has confirmed the FR and ES wordi
 | Source | Rows | Notes |
 |---|---|---|
 | `client/src/i18n/locales/{en,fr,es}.json` | 413 translated + 21 identical | Every kiosk-visible surface. 434 leaf keys total. |
-| `client/src/components/ambient/SettingsPanel/index.js` | 116 (+5 non-literal, not listed) | Settings overlay — the user-facing configuration surface. |
+| `client/src/components/ambient/SettingsPanel/index.js` | 117 (+5 non-literal, not listed) | Settings overlay — the user-facing configuration surface. |
 | `client/src/components/ambient/DebugPanel/index.js` | 81 | Debug overlay — localhost-only, reached from a desktop browser or an SSH tunnel. |
 
 Inline `lbl(lang, en, fr, es)` is a **codified exception** (see CLAUDE.md), permitted in
@@ -634,72 +634,73 @@ Settings overlay — the user-facing configuration surface. Source: `client/src/
 | ☐ | Override | Manuel | Manual | `:835` |
 | ☐ | Auto | Auto | Auto | `:842` |
 | ☐ | Empty = automatic geolocation. | Vide = géolocalisation automatique. | Vacío = geolocalización automática. | `:843` |
-| ☐ | Radar source | Source radar | Fuente radar | `:850` |
-| ☐ | Brightness | Luminosité | Brillo | `:858` |
-| ☐ | Display scale | Échelle d'affichage | Escala de pantalla | `:870` |
-| ☐ | Auto | Auto | Auto | `:874` |
-| ☐ | Settable only from the kiosk. | Réglable seulement depuis le kiosque. | Solo ajustable desde el quiosco. | `:885` |
-| ☐ | Saving… | Enregistrement… | Guardando… | `:910` |
-| ☐ | ✓ Saved | ✓ Enregistré | ✓ Guardado | `:912` |
-| ☐ | Save changes | Enregistrer | Guardar cambios | `:913` |
-| ☐ | Advanced | Avancé | Avanzado | `:1012` |
-| ☐ | Display · AI · sleep | Affichage · IA · veille | Pantalla · IA · suspensión | `:1013` |
-| ☐ | Display | Affichage | Pantalla | `:1018` |
-| ☐ | Map · light | Carte · clair | Mapa · claro | `:1022` |
-| ☐ | Map · dark | Carte · sombre | Mapa · oscuro | `:1033` |
-| ☐ | Radar opacity · light | Opacité radar · clair | Opacidad radar · claro | `:1043` |
-| ☐ | Radar opacity · dark | Opacité radar · sombre | Opacidad radar · oscuro | `:1053` |
-| ☐ | Nearby alerts | Alertes à proximité | Alertas cercanas | `:1066` |
-| ☐ | Alert radius | Rayon d'alerte | Radio de alerta | `:1072` |
-| ☐ | AI · radar analysis | IA · analyse radar | IA · análisis radar | `:1084` |
-| ☐ | Radar analysis enabled | Analyse radar activée | Análisis radar activado | `:1094` |
-| ☐ | Analysis rings + AI radar summary | Cercles d'analyse + résumé IA radar | Anillos de análisis + resumen IA radar | `:1098` |
-| ☐ | Adds the outer ring | Ajoute l'anneau extérieur | Añade el anillo exterior | `:1114` |
-| ☐ | Sampling points | Points d'échantillonnage | Puntos de muestreo | `:1117` |
-| ☐ | Show points read by the sampler | Affiche les points lus par le détecteur | Muestra los puntos leídos por el muestreador | `:1121` |
-| ☐ | AI call savings when skies are calm | Économie d'appels IA quand le ciel est calme | Ahorro de llamadas IA cuando el cielo está despejado | `:1131` |
-| ☐ | Pauses the AI radar analysis when no precipitation is nearby. | Suspend l'analyse radar par IA en l'absence de précipitations. | Pausa el análisis de radar por IA cuando no hay precipitación cerca. | `:1138` |
-| ☐ | Pollen badge | Badge pollen | Insignia de polen | `:1144` |
-| ☐ | Show pollen in the metrics grid (Europe + most metros) | Affiche le pollen dans la grille (Europe + grandes villes) | Mostrar polen en la cuadrícula (Europa + grandes ciudades) | `:1152` |
-| ☐ | Sleep | Veille | Suspensión | `:1161` |
-| ☐ | Enable sleep | Activer la veille | Activar suspensión | `:1179` |
-| ☐ | Red text at night | Texte rouge nuit | Texto rojo de noche | `:1185` |
-| ☐ | Soft sleep · delay | Veille douce · délai | Suspensión suave · retraso | `:1193` |
-| ☐ | Soft sleep · brightness | Veille douce · lum. | Suspensión suave · brillo | `:1202` |
-| ☐ | Soft sleep · brightness | Veille douce · lum. | Suspensión suave · brillo | `:1212` |
-| ☐ | Deep sleep · enabled | Veille profonde · activée | Suspensión profunda · activada | `:1223` |
-| ☐ | Deep sleep · +delay | Veille profonde · +délai | Suspensión profunda · +retraso | `:1235` |
-| ☐ | Sense HAT | Sense HAT | Sense HAT | `:1253` |
-| ☐ | Display | Affichage | Pantalla | `:1257` |
-| ☐ | Weather | Météo | Tiempo | `:1259` |
-| ☐ | Clock | Horloge | Reloj | `:1260` |
-| ☐ | Radar | Radar | Radar | `:1261` |
-| ☐ | Auto | Auto | Auto | `:1262` |
-| ☐ | Clock brightness | Luminosité horloge | Brillo del reloj | `:1275` |
-| ☐ | Radar brightness | Luminosité radar | Brillo radar | `:1294` |
-| ☐ | Diagnostic | Diagnostic | Diagnóstico | `:1308` |
-| ☐ | Debug panel | Panneau Débogage | Panel depuración | `:1312` |
-| ☐ | (set via DEBUG=true on the service) | (défini par DEBUG=true au service) | (definido por DEBUG=true en el servicio) | `:1315` |
-| ☐ | disabled | désactivée | desactivada | `:1422` |
-| ☐ | On | Allumé | Encendido | `:1432` |
-| ☐ | Soft sleep | Veille douce | Suspensión suave | `:1436` |
-| ☐ | Deep sleep | Veille profonde | Suspensión profunda | `:1440` |
-| ☐ | Tap again — screen blacks ~15 s | Encore — écran noir ~15 s | Otra vez — pantalla negra ~15 s | `:1593` |
-| ☐ | Relaunch kiosk to apply | Relancer le kiosque pour appliquer | Reiniciar el quiosco para aplicar | `:1594` |
-| ☐ | Starting map zoom | Zoom de départ de la carte | Zoom inicial del mapa | `:1640` |
-| ☐ | Default: | Par défaut : | Predeterminado: | `:1644` |
-| ☐ | Saved: | Enregistré : | Guardado: | `:1645` |
-| ☐ | Zoom the map to the level you want, then save it here. The map will open at that zoom on this device, from the next load. Levels 4 to 12 (the radar is not drawn above 12). | Zoomez la carte au niveau voulu, puis enregistrez-le ici. La carte s'ouvrira à ce zoom sur cet appareil, dès le prochain chargement. Niveaux 4 à 12 (le radar n'est pas dessiné au-delà de 12). | Ajuste el zoom del mapa al nivel deseado y guárdelo aquí. El mapa se abrirá con ese zoom en este dispositivo, a partir de la próxima carga. Niveles 4 a 12 (el radar no se dibuja por encima de 12). | `:1651` |
-| ☐ | Use current zoom | Utiliser le zoom actuel | Usar el zoom actual | `:1663` |
-| ☐ | Back to default | Revenir au défaut | Volver al predeterminado | `:1672` |
-| ☐ | Applied live · stored on this device | Appliqué en direct · stocké sur cet appareil | Aplicado en vivo · guardado en este dispositivo | `:1731` |
-| ☐ | Keys & coordinates saved together via Save | Clés et coordonnées enregistrées ensemble via Enregistrer | Claves y coordenadas guardadas juntas con Guardar | `:1735` |
-| ☐ | Each setting saved to settings.json on change | Chaque réglage enregistré dans settings.json au changement | Cada ajuste se guarda en settings.json al cambiar | `:1739` |
-| ☐ | Remote connection detected. To change these settings, open an SSH tunnel from your local machine and reload the app from https://localhost:8443. | Connexion distante détectée. Pour modifier ces paramètres, ouvrez un tunnel SSH depuis votre poste local et rechargez l'application depuis https://localhost:8443. | Conexión remota detectada. Para modificar estos ajustes, abra un túnel SSH desde su equipo local y recargue la app desde https://localhost:8443. | `:1773` |
-| ☐ | Copy command | Copier la commande | Copiar comando | `:1784` |
-| ☐ | Copy command | Copier la commande | Copiar comando | `:1785` |
-| ☐ | Copied! | Copié ! | ¡Copiado! | `:1788` |
-| ☐ | Copy | Copier | Copiar | `:1789` |
+| ☐ | Radar source | Source radar | Fuente radar | `:855` |
+| ☐ | Open-source radar (librewxr.net) with a 60-min forecast on the timeline. Data: NOAA, Environment Canada, EUMETNET, ECMWF and other national services. Radar alerts still use RainViewer. | Radar libre (librewxr.net) avec une prévision de 60 min sur la chronologie. Données : NOAA, Environnement Canada, EUMETNET, ECMWF et d'autres services nationaux. Les alertes radar utilisent toujours RainViewer. | Radar de código abierto (librewxr.net) con un pronóstico de 60 min en la línea de tiempo. Datos: NOAA, Environment Canada, EUMETNET, ECMWF y otros servicios nacionales. Las alertas de radar siguen usando RainViewer. | `:860` |
+| ☐ | Brightness | Luminosité | Brillo | `:867` |
+| ☐ | Display scale | Échelle d'affichage | Escala de pantalla | `:879` |
+| ☐ | Auto | Auto | Auto | `:883` |
+| ☐ | Settable only from the kiosk. | Réglable seulement depuis le kiosque. | Solo ajustable desde el quiosco. | `:894` |
+| ☐ | Saving… | Enregistrement… | Guardando… | `:919` |
+| ☐ | ✓ Saved | ✓ Enregistré | ✓ Guardado | `:921` |
+| ☐ | Save changes | Enregistrer | Guardar cambios | `:922` |
+| ☐ | Advanced | Avancé | Avanzado | `:1021` |
+| ☐ | Display · AI · sleep | Affichage · IA · veille | Pantalla · IA · suspensión | `:1022` |
+| ☐ | Display | Affichage | Pantalla | `:1027` |
+| ☐ | Map · light | Carte · clair | Mapa · claro | `:1031` |
+| ☐ | Map · dark | Carte · sombre | Mapa · oscuro | `:1042` |
+| ☐ | Radar opacity · light | Opacité radar · clair | Opacidad radar · claro | `:1052` |
+| ☐ | Radar opacity · dark | Opacité radar · sombre | Opacidad radar · oscuro | `:1062` |
+| ☐ | Nearby alerts | Alertes à proximité | Alertas cercanas | `:1075` |
+| ☐ | Alert radius | Rayon d'alerte | Radio de alerta | `:1081` |
+| ☐ | AI · radar analysis | IA · analyse radar | IA · análisis radar | `:1093` |
+| ☐ | Radar analysis enabled | Analyse radar activée | Análisis radar activado | `:1103` |
+| ☐ | Analysis rings + AI radar summary | Cercles d'analyse + résumé IA radar | Anillos de análisis + resumen IA radar | `:1107` |
+| ☐ | Adds the outer ring | Ajoute l'anneau extérieur | Añade el anillo exterior | `:1123` |
+| ☐ | Sampling points | Points d'échantillonnage | Puntos de muestreo | `:1126` |
+| ☐ | Show points read by the sampler | Affiche les points lus par le détecteur | Muestra los puntos leídos por el muestreador | `:1130` |
+| ☐ | AI call savings when skies are calm | Économie d'appels IA quand le ciel est calme | Ahorro de llamadas IA cuando el cielo está despejado | `:1140` |
+| ☐ | Pauses the AI radar analysis when no precipitation is nearby. | Suspend l'analyse radar par IA en l'absence de précipitations. | Pausa el análisis de radar por IA cuando no hay precipitación cerca. | `:1147` |
+| ☐ | Pollen badge | Badge pollen | Insignia de polen | `:1153` |
+| ☐ | Show pollen in the metrics grid (Europe + most metros) | Affiche le pollen dans la grille (Europe + grandes villes) | Mostrar polen en la cuadrícula (Europa + grandes ciudades) | `:1161` |
+| ☐ | Sleep | Veille | Suspensión | `:1170` |
+| ☐ | Enable sleep | Activer la veille | Activar suspensión | `:1188` |
+| ☐ | Red text at night | Texte rouge nuit | Texto rojo de noche | `:1194` |
+| ☐ | Soft sleep · delay | Veille douce · délai | Suspensión suave · retraso | `:1202` |
+| ☐ | Soft sleep · brightness | Veille douce · lum. | Suspensión suave · brillo | `:1211` |
+| ☐ | Soft sleep · brightness | Veille douce · lum. | Suspensión suave · brillo | `:1221` |
+| ☐ | Deep sleep · enabled | Veille profonde · activée | Suspensión profunda · activada | `:1232` |
+| ☐ | Deep sleep · +delay | Veille profonde · +délai | Suspensión profunda · +retraso | `:1244` |
+| ☐ | Sense HAT | Sense HAT | Sense HAT | `:1262` |
+| ☐ | Display | Affichage | Pantalla | `:1266` |
+| ☐ | Weather | Météo | Tiempo | `:1268` |
+| ☐ | Clock | Horloge | Reloj | `:1269` |
+| ☐ | Radar | Radar | Radar | `:1270` |
+| ☐ | Auto | Auto | Auto | `:1271` |
+| ☐ | Clock brightness | Luminosité horloge | Brillo del reloj | `:1284` |
+| ☐ | Radar brightness | Luminosité radar | Brillo radar | `:1303` |
+| ☐ | Diagnostic | Diagnostic | Diagnóstico | `:1317` |
+| ☐ | Debug panel | Panneau Débogage | Panel depuración | `:1321` |
+| ☐ | (set via DEBUG=true on the service) | (défini par DEBUG=true au service) | (definido por DEBUG=true en el servicio) | `:1324` |
+| ☐ | disabled | désactivée | desactivada | `:1431` |
+| ☐ | On | Allumé | Encendido | `:1441` |
+| ☐ | Soft sleep | Veille douce | Suspensión suave | `:1445` |
+| ☐ | Deep sleep | Veille profonde | Suspensión profunda | `:1449` |
+| ☐ | Tap again — screen blacks ~15 s | Encore — écran noir ~15 s | Otra vez — pantalla negra ~15 s | `:1602` |
+| ☐ | Relaunch kiosk to apply | Relancer le kiosque pour appliquer | Reiniciar el quiosco para aplicar | `:1603` |
+| ☐ | Starting map zoom | Zoom de départ de la carte | Zoom inicial del mapa | `:1649` |
+| ☐ | Default: | Par défaut : | Predeterminado: | `:1653` |
+| ☐ | Saved: | Enregistré : | Guardado: | `:1654` |
+| ☐ | Zoom the map to the level you want, then save it here. The map will open at that zoom on this device, from the next load. Levels 4 to 12 (the radar is not drawn above 12). | Zoomez la carte au niveau voulu, puis enregistrez-le ici. La carte s'ouvrira à ce zoom sur cet appareil, dès le prochain chargement. Niveaux 4 à 12 (le radar n'est pas dessiné au-delà de 12). | Ajuste el zoom del mapa al nivel deseado y guárdelo aquí. El mapa se abrirá con ese zoom en este dispositivo, a partir de la próxima carga. Niveles 4 a 12 (el radar no se dibuja por encima de 12). | `:1660` |
+| ☐ | Use current zoom | Utiliser le zoom actuel | Usar el zoom actual | `:1672` |
+| ☐ | Back to default | Revenir au défaut | Volver al predeterminado | `:1681` |
+| ☐ | Applied live · stored on this device | Appliqué en direct · stocké sur cet appareil | Aplicado en vivo · guardado en este dispositivo | `:1741` |
+| ☐ | Keys & coordinates saved together via Save | Clés et coordonnées enregistrées ensemble via Enregistrer | Claves y coordenadas guardadas juntas con Guardar | `:1745` |
+| ☐ | Each setting saved to settings.json on change | Chaque réglage enregistré dans settings.json au changement | Cada ajuste se guarda en settings.json al cambiar | `:1749` |
+| ☐ | Remote connection detected. To change these settings, open an SSH tunnel from your local machine and reload the app from https://localhost:8443. | Connexion distante détectée. Pour modifier ces paramètres, ouvrez un tunnel SSH depuis votre poste local et rechargez l'application depuis https://localhost:8443. | Conexión remota detectada. Para modificar estos ajustes, abra un túnel SSH desde su equipo local y recargue la app desde https://localhost:8443. | `:1783` |
+| ☐ | Copy command | Copier la commande | Copiar comando | `:1794` |
+| ☐ | Copy command | Copier la commande | Copiar comando | `:1795` |
+| ☐ | Copied! | Copié ! | ¡Copiado! | `:1798` |
+| ☐ | Copy | Copier | Copiar | `:1799` |
 
 ## DebugPanel
 
