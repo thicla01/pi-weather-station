@@ -1459,8 +1459,8 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
   // then names that frame: its layer, if still mounted, asks the network
   // again for the tiles it shows and swaps the answers in place
   // (RadarTileLayer `revalidate`), with no blank and no new layer. One
-  // more request per visible tile and per cycle, a conditional one when
-  // the browser still holds the tile; no cache-busting parameter.
+  // more request per visible tile and per cycle; no cache-busting
+  // parameter.
   const newestPastPath = useMemo(() => {
     let newest = null;
     (mapTimestamps || []).forEach((f) => { if (f.kind === "past") newest = f; });

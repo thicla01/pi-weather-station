@@ -10,8 +10,10 @@
 //
 // Why a fetch and not a new <img> with the same URL: a browser may hand an
 // image element a copy it already holds for the document without asking the
-// network, expired or not. `fetch` with `cache: "no-cache"` always asks: a
-// conditional request when the browser holds a copy, a plain one otherwise.
+// network, expired or not. `fetch` with `cache: "no-cache"` always asks.
+// (The browser's own copy, stored for an image request, would not answer a
+// cross-origin one anyway: LibreWXR answers `vary: Origin`, and its CDN
+// keeps the two kinds of answer apart, so this is a full request.)
 // The answer comes back as a blob, shown through an object URL that is
 // revoked as soon as the image has loaded (the element keeps its picture).
 //

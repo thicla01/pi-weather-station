@@ -158,8 +158,27 @@ can be left; 20 s of margin. How:
 - A failed or refused recheck leaves the tile as it is.
 
 It costs one more request per visible tile and per cycle (six on the 7" panel at the default
-zoom), a conditional one when the browser still holds the tile. Seen in a browser: six `img`
-requests at load, six `fetch` requests at the recheck, six tiles swapped with the same geometry.
+zoom), and they are full requests, not conditional ones: the instance answers `vary: Origin`, and
+its CDN keeps the answers to cross-origin requests apart from those to image requests (checked
+2026-12-23: with an image-like request cached, the same URL asked with an `Origin` header was a
+`MISS` that came back with `access-control-allow-origin: *`; a second one was a `HIT`). So the
+first kiosk to recheck a tile has the instance render it once more, and the kiosks behind the same
+CDN location that recheck it while that answer is cached are served by the CDN.
+
+The recheck depends on that cross-origin answer. If the CDN ever answered a cross-origin request
+from an entry stored without the CORS header, the fetch would fail and the tile would stay as it
+is: no worse than without the recheck, and no longer corrected.
+
+Checked at the HTTP level in the stale case (2026-12-23, 05:21:01 UTC): with the frame just turned
+"past" and a forecast copy 25 s old in the CDN, an image-like request got that forecast copy
+(`HIT`), while the request the recheck makes (same URL, with an `Origin` header) got another
+image, the observation (`MISS`, `access-control-allow-origin: *`).
+
+Seen in a browser (Chromium, with the 320 s timer shortened for the test): six `img` requests at
+load, six `fetch` requests at the recheck, six tiles swapped with the same class and inline style.
+Not seen there: a forecast copy actually replaced by its observation. Not run at all: Firefox, a
+supported kiosk browser (to check on a canary: the tiles are still displayed after the first
+recheck, about five and a half minutes after a new frame).
 
 **What is left.**
 
