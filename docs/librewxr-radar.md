@@ -102,14 +102,18 @@ Consequences handled in the code:
 The tile options are `1_0` for LibreWXR (smoothed, snow in the rain colours), where the RainViewer
 layer asks for `1_1`. LibreWXR's snow colours for scheme 2 are a ramp of very pale blues (`#bfffff`
 at 10 dBZ, `#9fdfff` at 15, `#7fbfff` at 20, `#5f9fff` at 25, `#4f8fff` at 30, `#3f7fff` at 35), and
-on the light basemap, at the radar's 70 % opacity, they all but vanish.
+on the default light basemap (Mapbox Streets, `streets-v12`), at the radar's 70 % opacity, they all
+but vanish: once composited they are colours that map already uses, its water above all. This is
+about Streets, not about light basemaps in general: on the two neutral light styles the Settings
+panel offers (`light-v10`, `light-v11`) the same colours read well ("It depends on the basemap"
+below).
 
-Seen on 2026-12-23 around 00:10 local time, −2 °C in Montréal, with `1_1`: the LibreWXR map looked
-nearly empty while the `RADAR` alert (RainViewer) read "heavy precipitation nearby", and the
-RainViewer and ECCC layers both showed a wide band south-west of Montréal. On one LibreWXR tile of
-that band, 42,509 of 42,603 painted pixels were snow colours; the same tile in raw mode held
-echoes from 10 to above 40 dBZ (18,481 pixels at 10-14 dBZ, 1,584 at 30 and more). With `1_0` the
-band reads like on the other two sources, in the colours the legend shows.
+Seen on 2026-12-23 around 00:10 local time, −2 °C in Montréal, on `streets-v12`, with `1_1`: the
+LibreWXR map looked nearly empty while the `RADAR` alert (RainViewer) read "heavy precipitation
+nearby", and the RainViewer and ECCC layers both showed a wide band south-west of Montréal. On one
+LibreWXR tile of that band, 42,509 of 42,603 painted pixels were snow colours; the same tile in raw
+mode held echoes from 10 to above 40 dBZ (18,481 pixels at 10-14 dBZ, 1,584 at 30 and more). With
+`1_0` the band reads like on the other two sources, in the colours the legend shows.
 
 The snow colours themselves are not the difference: from 10 dBZ up, LibreWXR's are RainViewer's,
 value for value at every 5 dBZ step.
@@ -132,32 +136,53 @@ value for value at every 5 dBZ step.
 
 So the pale snow is not peculiar to LibreWXR: wherever RainViewer calls snow, its map shows the
 same pale blues, and the RainViewer layer keeps `1_1`. The cost of `1_0` here: the map does not
-tell snow from rain with this source. Getting that back would take snow colours that read on a
-light map (a self-hosted instance can set its own table) and a snow scale in the legend, which
-the RainViewer layer does not have either.
+tell snow from rain with this source. Getting that back would take snow colours that read on
+Streets (the public instance serves none; a self-hosted instance can set its own table) and a snow
+scale in the legend, which the RainViewer layer does not have either.
 
-**The radar opacity settings do not change that on the light map.** Checked on 2026-12-23 with the
-snow colours, in the app and by contrast against the basemap (approximate basemap colours; 1.0 is
-invisible):
+**It depends on the basemap, and on Streets the radar opacity settings do not change it.** Measured
+on 2026-12-23 on one tile of that band (34,330 snow pixels, 10 to above 45 dBZ; 68 % of them at
+10-19 dBZ): each snow pixel is composited over the basemap pixel under it at the layer's opacity,
+then compared (CIEDE2000) with the colours the basemap itself uses, i.e. every colour covering at
+least 0.5 % of the basemap tile. A snow pixel within 10 of one of them looks like map.
 
-| Snow | Light, 70 % (default) | Light, 100 % | Dark, 30 % (default) | Dark, 70 % |
-|---|---|---|---|---|
-| 10 dBZ | 1.09 | 1.14 | 2.53 | 7.43 |
-| 15 dBZ | 1.11 | 1.15 | 2.20 | 5.90 |
-| 20 dBZ | 1.36 | 1.54 | 1.94 | 4.57 |
-| 30 dBZ | 1.88 | 2.48 | 1.59 | 3.10 |
-| 40 dBZ | 2.38 | 3.44 | 1.40 | 2.36 |
+| Basemap, radar opacity | Snow pixels that look like map |
+|---|---|
+| `streets-v12`, 70 % (default light style, default opacity) | 70 % |
+| `streets-v12`, 100 % | 68 % |
+| `light-v10`, 70 % | 0 % |
+| `light-v11`, 70 % | 0 % |
+| `dark-v10` and `dark-v11`, 30 % (default opacity) | 0 % |
+| `dark-v10` and `dark-v11`, 80 % | 0 % |
 
-On the light basemap, weak snow (10-19 dBZ, about 72 % of the pixels of the tile measured) stays
-all but invisible even at full opacity: those blues are as light as the map. On the dark basemap
-the same colours read from 30 % up, weak snow better than in the rain colours, with the scale
-inverted to the eye (weak snow is the brightest).
+Median distance to the nearest basemap colour, by snow step:
+
+| dBZ | 10 | 15 | 20 | 25 | 30 | 35 | 40 |
+|---|---|---|---|---|---|---|---|
+| `streets-v12`, 70 % | 9.5 | 1.1 | 4.4 | 11.6 | 15.2 | 18.4 | 21.4 |
+| `light-v10`, 70 % | 12.7 | 12.2 | 14.7 | 18.6 | 20.4 | 22.2 | 24.4 |
+| `dark-v10`, 30 % | 20.7 | 18.8 | 17.7 | 17.4 | 17.7 | 18.2 | 18.8 |
+
+On Streets, weak snow comes out as the map's own water colour (1.1 at 15 dBZ), and full opacity
+does not help. On the neutral light styles nothing in the map has those blues, and the band reads
+at the default 70 % (seen in the app on both). On the dark styles the same colours read from 30 %
+up, weak snow better than in the rain colours, with the scale inverted to the eye (weak snow is
+the brightest). One tile, one evening; the threshold of 10 is a choice.
+
+This section first said "the light basemap" for all of it. Only `streets-v12` and `dark-v10` had
+been looked at then, with a luminance contrast against one approximate map colour, which does not
+see a colour that matches another part of the map. Corrected on 2026-12-23 after the maintainer
+asked about `light-v10`.
 
 **Decision (maintainer, 2026-12-23): rain colours in every palette.** The same band keeps the same
 colours day and night, and they are the legend's. Considered and not taken: the snow colours in
 the dark palettes only (they read there, but the band would change colours at each day/night
 switch, with a reload of its tiles, and the legend has no snow scale), and the snow colours
-everywhere (a winter band reads badly by day, whatever the opacity).
+everywhere (on the default light basemap a winter band reads badly by day, whatever the opacity).
+Kept as it is after the correction above: one rule for every basemap, so an install on `light-v10`
+or `light-v11` gives up a distinction its basemap could have shown. To revisit if the source comes
+to serve a snow ramp that reads on Streets: the layer would then ask for snow in its own colours
+again.
 
 ### Not every pixel is radar
 
@@ -319,8 +344,8 @@ Each is a separate decision; none is started.
   frames from both sources and compares the levels obtained.
 - **Lightning near the location** from `/v2/lightning` (point and radius, GeoJSON), as an alert
   source of its own with its own badge. Cannot be field-tested in winter.
-- **Snow told from rain** on the map (snow colours that read on a light basemap, and a snow scale
-  in the legend).
+- **Snow told from rain** on the map (snow colours that read on the default Streets basemap, and a
+  snow scale in the legend).
 - **Provider status** in the Debug panel (`/health`), if the source gets used.
 - **A self-hosted instance** can load any colour table (`LIBREWXR_COLOR_SCHEMES_FILE`), RainViewer's
   published one included.

@@ -26,7 +26,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   instance is a volunteer's best-effort service, "not for safety-critical use", which is why it is
   opt-in: [`docs/librewxr-radar.md`](docs/librewxr-radar.md) has its terms, the measurements and
   the follow-ups (none started). Two things measured and handled: the snow colours, the
-  same pale blues on both sources, all but vanish on the light basemap, and LibreWXR calls far more
+  same pale blues on both sources, all but vanish on the default light basemap (Mapbox Streets: once
+  composited they are that map's own water colour; they read on the neutral `light-v10` and
+  `light-v11`, and on the dark styles), and LibreWXR calls far more
   of a winter band snow than RainViewer does (99.8 % of a tile against 46 %: its map looked nearly
   empty), so its layer asks for snow in the rain colours (`1_0`); and LibreWXR gives a forecast frame and its
   later observation the same tile URLs, cached 300 s, so a tile loaded as a forecast shortly before

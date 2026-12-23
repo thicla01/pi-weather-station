@@ -245,8 +245,11 @@ const rainViewerTileUrl = (path) => `https://tilecache.rainviewer.com${path}/512
  * analyzer never reads these tiles (docs/librewxr-radar.md).
  * Options `1_0`, not RainViewer's `1_1`: smoothed, with snow in the RAIN
  * colours. The snow colours are a ramp of very pale blues (`#bfffff` at
- * 10 dBZ to `#3f7fff` at 35) that all but vanish on the light basemap at
- * the radar's 70 % opacity. They are the same on both sources (same
+ * 10 dBZ to `#3f7fff` at 35) that all but vanish on the default light
+ * basemap (streets-v12) at the radar's 70 % opacity: once composited
+ * they are that map's own water colour. They read on light-v10 / v11
+ * and on the dark styles; the rule is the same for every basemap
+ * (maintainer, 2026-12-23). They are the same on both sources (same
  * value every 5 dBZ from 10 dBZ up); what differs is how much each one
  * calls snow. On 2026-12-23, with snow over Montréal, same frame and
  * tile: LibreWXR drew 99.8 % of its pixels as snow, RainViewer 46 %
