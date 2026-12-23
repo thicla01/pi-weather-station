@@ -97,9 +97,30 @@ that band, 42,509 of 42,603 painted pixels were snow colours; the same tile in r
 echoes from 10 to above 40 dBZ (18,481 pixels at 10-14 dBZ, 1,584 at 30 and more). With `1_0` the
 band reads like on the other two sources, in the colours the legend shows.
 
-The cost: the map does not tell snow from rain with this source. Getting that back would take snow
-colours that read on a light map (a self-hosted instance can set its own table) and a snow scale
-in the legend, which the RainViewer layer does not have either.
+The snow colours themselves are not the difference: from 10 dBZ up, LibreWXR's are RainViewer's,
+value for value at every 5 dBZ step.
+
+| dBZ | −10 | −5 | 0 | 5 | 10 | 15 | 20 | 25 | 30 | 35 | 40 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| RainViewer snow | `#cfffff` 0 % | `#cbffff` 25 % | `#c7ffff` 50 % | `#c3ffff` 75 % | `#bfffff` | `#9fdfff` | `#7fbfff` | `#5f9fff` | `#4f8fff` | `#3f7fff` | `#2f6fff` |
+| LibreWXR snow | `#cfffff` | `#bfffff` | `#afffff` | `#9fffff` | `#bfffff` | `#9fdfff` | `#7fbfff` | `#5f9fff` | `#4f8fff` | `#3f7fff` | `#2f6fff` |
+
+(Percentages are opacity; no figure means opaque.) What differs:
+
+- **How much each source calls snow.** Same frame, same tile, 2026-12-23: LibreWXR drew 99.8 % of
+  its painted pixels as snow; RainViewer 46 % as snow, 24 % as rain and 29 % in its pink
+  mixed-precipitation ramp, which LibreWXR does not have. That is why RainViewer's map kept a band
+  one could read (its rain and mixed parts) and LibreWXR's did not. Which of the two is right about
+  the precipitation type was not checked.
+- **Below 10 dBZ**, RainViewer's snow fades in (transparent at −10 dBZ, opaque at 10), LibreWXR's is
+  opaque from −20 dBZ.
+- **Between the steps**, RainViewer interpolates dBZ by dBZ, LibreWXR holds each colour for 5 dBZ.
+
+So the pale snow is not peculiar to LibreWXR: wherever RainViewer calls snow, its map shows the
+same pale blues, and the RainViewer layer keeps `1_1`. The cost of `1_0` here: the map does not
+tell snow from rain with this source. Getting that back would take snow colours that read on a
+light map (a self-hosted instance can set its own table) and a snow scale in the legend, which
+the RainViewer layer does not have either.
 
 ### Not every pixel is radar
 

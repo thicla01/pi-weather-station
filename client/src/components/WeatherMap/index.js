@@ -243,13 +243,16 @@ const rainViewerTileUrl = (path) => `https://tilecache.rainviewer.com${path}/512
  * from it (`data-radar-palette`, styles.css), and the server's radar
  * analyzer never reads these tiles (docs/librewxr-radar.md).
  * Options `1_0`, not RainViewer's `1_1`: smoothed, with snow in the RAIN
- * colours. LibreWXR's snow colours are a ramp of very pale blues
- * (`#bfffff` at 10 dBZ to `#3f7fff` at 35) that all but vanish on the
- * light basemap at the radar's 70 % opacity: on 2026-12-23, with snow
- * over Montréal, a tile whose pixels were 99.8 % snow looked nearly empty
- * while RainViewer and ECCC showed the same echoes plainly, up to
- * 40 dBZ. In the rain colours they read like any echo, and they are the
- * colours the legend shows.
+ * colours. The snow colours are a ramp of very pale blues (`#bfffff` at
+ * 10 dBZ to `#3f7fff` at 35) that all but vanish on the light basemap at
+ * the radar's 70 % opacity. They are the same on both sources (same
+ * value every 5 dBZ from 10 dBZ up); what differs is how much each one
+ * calls snow. On 2026-12-23, with snow over Montréal, same frame and
+ * tile: LibreWXR drew 99.8 % of its pixels as snow, RainViewer 46 %
+ * (24 % as rain, 29 % in its pink mixed ramp). So RainViewer's map kept
+ * a band one could read and LibreWXR's looked nearly empty, for echoes
+ * up to 40 dBZ. In the rain colours they read like any echo, and they
+ * are the colours the legend shows.
  * The host is fixed: the index's `host` field is not followed.
  * test/radarSources.test.js pins this template and the layer's geometry.
  *

@@ -24,9 +24,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   40 dBZ), so the legend's scale shows LibreWXR's own colours while it is selected. Its public
   instance is a volunteer's best-effort service, "not for safety-critical use", which is why it is
   opt-in: [`docs/librewxr-radar.md`](docs/librewxr-radar.md) has its terms, the measurements and
-  the follow-ups (none started). Two things measured and handled: LibreWXR's snow colours are pale
-  blues that all but vanish on the light basemap (a snow band over Montréal looked nearly empty),
-  so its layer asks for snow in the rain colours (`1_0`); and LibreWXR gives a forecast frame and its
+  the follow-ups (none started). Two things measured and handled: the snow colours, the
+  same pale blues on both sources, all but vanish on the light basemap, and LibreWXR calls far more
+  of a winter band snow than RainViewer does (99.8 % of a tile against 46 %: its map looked nearly
+  empty), so its layer asks for snow in the rain colours (`1_0`); and LibreWXR gives a forecast frame and its
   later observation the same tile URLs, cached 300 s, so a tile loaded as a forecast shortly before
   can still be served as the observation: 320 s after a new frame arrives, its layer asks the
   network again for the tiles it shows and swaps the answers in place, with no blank (one more
