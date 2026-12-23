@@ -189,9 +189,11 @@ test("client: the LibreWXR tile URL has RainViewer's path shape, size and scheme
   assert.ok(libre, "libreWxrTileUrl template not found in WeatherMap/index.js");
   assert.ok(rain, "rainViewerTileUrl template not found in WeatherMap/index.js");
   // `1_0`: smoothed, snow in the rain colours. LibreWXR's snow colours are
-  // very pale blues that all but vanish on the light basemap (a tile of
-  // snow looked nearly empty on 2026-12-23, docs/librewxr-radar.md), and
-  // the legend shows the rain colours.
+  // very pale blues that all but vanish on the default light basemap,
+  // streets-v12 (a tile of snow looked nearly empty on 2026-12-23; they
+  // read on light-v10 / v11 and on the dark styles, but the rule is the
+  // same for every basemap, docs/librewxr-radar.md), and the legend shows
+  // the rain colours.
   assert.equal(libre[1], "https://api.librewxr.net${path}/512/{z}/{x}/{y}/2/1_0.webp");
   // Same template but for the host, the snow option and the image format.
   assert.equal(
