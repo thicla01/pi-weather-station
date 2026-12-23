@@ -238,8 +238,9 @@ const rainViewerTileUrl = (path) => `https://tilecache.rainviewer.com${path}/512
  * server that speaks RainViewer's v2 tile contract; its public instance).
  * Same path shape, size and scheme number as the RainViewer template
  * above, as WebP (smaller than PNG; RainViewer's free tier is PNG only).
- * Scheme 2 is also named "Universal Blue" there, but its colours are a
- * table of 5 dBZ steps, not RainViewer's: the legend takes its swatches
+ * Scheme 2 is also named "Universal Blue" there, but its colours are
+ * RainViewer's original table, in 5 dBZ steps, not the one RainViewer
+ * serves today (rewritten since 2024): the legend takes its swatches
  * from it (`data-radar-palette`, styles.css), and the server's radar
  * analyzer never reads these tiles (docs/librewxr-radar.md).
  * Options `1_0`, not RainViewer's `1_1`: smoothed, with snow in the RAIN

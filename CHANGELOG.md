@@ -20,8 +20,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   the `RADAR` alert, the nowcast line, the AI summary) reads RainViewer whatever the map shows,
   the nowcast line's "radar unavailable" fallback still follows RainViewer's newest frame, and the
   layer keeps RainViewer's zoom geometry (LibreWXR's deeper tiles are not used). LibreWXR's
-  "Universal Blue" is not RainViewer's (steps of 5 dBZ, about one step hotter between 15 and
-  40 dBZ), so the legend's scale shows LibreWXR's own colours while it is selected. Its public
+  "Universal Blue" is RainViewer's original table (steps of 5 dBZ), not the one RainViewer serves
+  today (about one step apart between 15 and 40 dBZ), so the legend's scale shows LibreWXR's
+  colours while it is selected. Its public
   instance is a volunteer's best-effort service, "not for safety-critical use", which is why it is
   opt-in: [`docs/librewxr-radar.md`](docs/librewxr-radar.md) has its terms, the measurements and
   the follow-ups (none started). Two things measured and handled: the snow colours, the

@@ -45,9 +45,11 @@
 }
 
 /* LibreWXR radar source (`data-radar-palette`, set by WeatherMap): its
- * tiles are also scheme 2, "Universal Blue", but painted from LibreWXR's
- * own colour table, in 5 dBZ steps (src/librewxr/colors/color_table.csv
- * in its repository, read 2026-12-22), not from RainViewer's. The scale
+ * tiles are also scheme 2, "Universal Blue", but painted from the table
+ * LibreWXR ships (src/librewxr/colors/color_table.csv in its repository,
+ * read 2026-12-22): RainViewer's ORIGINAL table, in 5 dBZ steps
+ * (identical to RainViewer's CSV archived on 2024-02-07), not the one
+ * RainViewer serves today, which the tokens above come from. The scale
  * keeps its six analyzer levels and takes, for each, LibreWXR's colour at
  * the same dBZ as the RainViewer token above. Two levels span more than
  * one step there: "light" (20-34 dBZ) ends on a yellow 30-34 step, and

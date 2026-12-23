@@ -58,11 +58,25 @@ Both the index and the tiles are fetched by the browser, not proxied (no key), l
 
 ## Differences worth knowing
 
-### The colours are not RainViewer's
+### The colours are RainViewer's original ones, not today's
 
-Scheme 2 is called "Universal Blue" on both, but LibreWXR paints it from its own table
-(`src/librewxr/colors/color_table.csv` in its repository), in steps of 5 dBZ, while RainViewer's
-published table is a gradient. Of the 106 rain rows from −10 to 95 dBZ, one is identical.
+LibreWXR's migration guide says it "reproduces all 9 original Rain Viewer color schemes from the
+same color lookup tables" and that "the visual output should be identical for a given scheme ID".
+Checked on 2026-12-23, that is exact for the *original* tables and no longer for what RainViewer
+serves:
+
+- The nine first columns of LibreWXR's table (`src/librewxr/colors/color_table.csv` in its
+  repository) are identical, row for row (256 rows each), to RainViewer's own
+  `rainviewer_api_colors_table.csv` as archived by the Wayback Machine on 2024-02-07.
+- RainViewer has rewritten its table since. Its file of today differs from its 2024 one in every
+  scheme but Black and White: Original 142 rows of 256, Universal Blue 188, Titan 180, TWC 203,
+  Meteored 134, NEXRAD 152, Rainbow 168, Dark Sky 120.
+- `server/rainViewerPalette.js` is RainViewer's table of today (0 row differs, rain and snow), and
+  RainViewer's tiles match it.
+
+So scheme 2 is "Universal Blue" on both, but LibreWXR paints RainViewer's original version, in
+steps of 5 dBZ, while RainViewer's current one is a gradient shifted by about one step. Of the 106
+rain rows from −10 to 95 dBZ, one is identical.
 
 | dBZ | 10 | 15 | 20 | 25 | 30 | 35 | 40 | 45 | 50 | 55 | 60 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
