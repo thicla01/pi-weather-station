@@ -136,6 +136,29 @@ tell snow from rain with this source. Getting that back would take snow colours 
 light map (a self-hosted instance can set its own table) and a snow scale in the legend, which
 the RainViewer layer does not have either.
 
+**The radar opacity settings do not change that on the light map.** Checked on 2026-12-23 with the
+snow colours, in the app and by contrast against the basemap (approximate basemap colours; 1.0 is
+invisible):
+
+| Snow | Light, 70 % (default) | Light, 100 % | Dark, 30 % (default) | Dark, 70 % |
+|---|---|---|---|---|
+| 10 dBZ | 1.09 | 1.14 | 2.53 | 7.43 |
+| 15 dBZ | 1.11 | 1.15 | 2.20 | 5.90 |
+| 20 dBZ | 1.36 | 1.54 | 1.94 | 4.57 |
+| 30 dBZ | 1.88 | 2.48 | 1.59 | 3.10 |
+| 40 dBZ | 2.38 | 3.44 | 1.40 | 2.36 |
+
+On the light basemap, weak snow (10-19 dBZ, about 72 % of the pixels of the tile measured) stays
+all but invisible even at full opacity: those blues are as light as the map. On the dark basemap
+the same colours read from 30 % up, weak snow better than in the rain colours, with the scale
+inverted to the eye (weak snow is the brightest).
+
+**Decision (maintainer, 2026-12-23): rain colours in every palette.** The same band keeps the same
+colours day and night, and they are the legend's. Considered and not taken: the snow colours in
+the dark palettes only (they read there, but the band would change colours at each day/night
+switch, with a reload of its tiles, and the legend has no snow scale), and the snow colours
+everywhere (a winter band reads badly by day, whatever the opacity).
+
 ### Not every pixel is radar
 
 RainViewer's free composite is radar. LibreWXR fills what its radar composites do not cover:
