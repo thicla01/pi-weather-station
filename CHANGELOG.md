@@ -1107,6 +1107,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   in-app updater applies the fix; it takes effect on the next page load.
 
 ### Security
+- **Remote clients are now rate-limited on the routes that had no limiter; the kiosk is not.**
+  Two groups of routes were outside `apiLimiter` and `tileLimiter`. `GET /settings` and
+  `GET /api/cert.pem` answered a remote client as often as it asked, reading a file each time.
+  And the sixteen localhost-only routes (the settings writes, the device controls, the updater,
+  the Debug endpoints) refuse a remote request before their handler runs, but `localhostOnly`
+  writes one `server.log` line per refusal, and nothing bounded how many one client could cause.
+  Two limiters now count remote peers only (`server/remoteLimiter.js`). One is on the two reads:
+  120 requests a minute per peer, the figure of the other reads. The other is placed before the
+  gate of every localhost-only route: a remote peer gets its 403 for 60 requests a minute, then
+  a 429 and no log line. With the shorter line of the next entry, the most one remote peer can
+  make the Pi log through these routes is 60 lines of some 300 characters a minute. They are two
+  counters because a remote page posts its map position to the localhost-only
+  `/api/kiosk-location` after every map move and ignores the 403: with a single counter, a
+  minute of panning would have used up what the page's next load needs. Requests from the Pi
+  itself are never counted, on any of these routes: its page cannot start without
+  `GET /settings`, and every local process shares one peer, `127.0.0.1`. Checked on the server
+  itself, started locally: 200 local requests in a row to `GET /settings`, to
+  `GET /api/cert.pem` and to a Debug endpoint were all answered and none was counted, while the
+  121st to `/api/health` got its usual 429. The remote side is covered by
+  `test/remoteLimiter.test.js`, with a real Express app, real HTTP requests and a stand-in for
+  the locality test (every request of a test arrives from loopback); the same file fails when a
+  gated route of `server/index.js` lacks the limiter or has it behind the gate. For a remote
+  user: a page asks for `GET /settings` several times while it starts (five or six, counted in
+  the code, not measured), so the limit is some twenty page loads a minute from one address.
+  GitHub code scanning had flagged ten of these eighteen routes (alerts 21 to 29 and 34).
 - **A refused request leaves its path in the log, not its whole URL.** The `[security] BLOCKED`
   lines of `server.log`, and the security events the Debug panel lists, carried the URL of the
   refused request as the remote client sent it, query string included. Node accepts a URL of

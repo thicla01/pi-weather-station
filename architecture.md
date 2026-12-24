@@ -248,6 +248,11 @@ server/index.js  ─── entry point, routes, middleware, HTTPS server
     ├── rateLimitKey.js      Rate-limit bucket key derived from the TCP
     │                        socket peer — never req.ip / X-Forwarded-For.
     │
+    ├── remoteLimiter.js     Options of the two limiters that count remote
+    │                        peers only (local peer exempt): one on GET
+    │                        /settings + /api/cert.pem (120/min), one before
+    │                        the gate of every localhost-only route (60/min).
+    │
     ├── boundedCache.js      BoundedMap + expiry-sweep primitives that cap
     │                        the in-memory caches (OOM guard).
     │
@@ -299,7 +304,7 @@ req.isLocal assignment    ← true if the SOCKET PEER (req.socket.remoteAddress)
   └── recordClient(socket peer) ← logs remote peers (non-local only)
 ```
 
-Then per-route middleware: `localhostOnly`, `debugLocalhostOnly`, `apiLimiter` (120/min) and `tileLimiter` (600/min) — both limiters keyed on the socket peer via `rateLimitKey.socketPeerKeyGenerator` — plus `updateGuard` (single-flight, 409 `update-in-progress` on `POST /api/update`) and `nearbyAlertsConcurrencyGuard` (max 3 in flight per remote peer, 429, local kiosk exempt, on `GET /api/nearby-alerts`).
+Then per-route middleware: `localhostOnly`, `debugLocalhostOnly`, `apiLimiter` (120/min) and `tileLimiter` (600/min), then `remoteReadLimiter` (`GET /settings`, `GET /api/cert.pem`) and `gateLimiter` (before the gate of every localhost-only route), which count remote peers only (120/min and 60/min) — all four keyed on the socket peer via `rateLimitKey.socketPeerKeyGenerator` — plus `updateGuard` (single-flight, 409 `update-in-progress` on `POST /api/update`) and `nearbyAlertsConcurrencyGuard` (max 3 in flight per remote peer, 429, local kiosk exempt, on `GET /api/nearby-alerts`).
 
 The dev-only `open(URL)` (auto-launch the default browser at startup) is gated on `process.stdout.isTTY` so it only runs when Node was started from an interactive terminal — never in service mode (where it would fight with `start-server`'s kiosk launch).
 
