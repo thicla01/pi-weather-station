@@ -33,6 +33,7 @@ const {
   BRIGHTNESS_BEFORE_SLEEP_STORAGE_KEY,
   restoreBrightnessVerified,
   resolveUserBrightness,
+  brightnessToHoldForSleep,
   planBootBrightness,
   readLastUserBrightness,
   writeLastUserBrightness,
@@ -733,6 +734,78 @@ test("restore cancelled between retries → stops before the next write", async 
   assert.equal(http.posts.length, 1);
 });
 
+// ═══ brightnessToHoldForSleep — what a sleep stage holds for the wake ══
+//
+// The fault these pin (found 2026-12, reproduced on a stubbed backlight): the
+// idle clock can pass both thresholds between two ticks, so the page goes from
+// awake straight to stage 2. Only stage 1 held the user's brightness; stage 2
+// then wrote 0 % with nothing held, and the wake restored nothing.
+
+test("hold: stage 2 with nothing held holds the user's brightness (the direct 0 → 2 jump)", () => {
+  assert.equal(brightnessToHoldForSleep({ stage: 2, held: null, percent: 80, minPercent: 10, stored: null }), 80);
+});
+
+test("hold: stage 1 with nothing held holds the user's brightness", () => {
+  assert.equal(brightnessToHoldForSleep({ stage: 1, held: null, percent: 80, minPercent: 10, stored: null }), 80);
+});
+
+test("hold: stage 2 after stage 1 keeps what stage 1 held, whatever the current value", () => {
+  // By stage 2 the state can read anything; the held 80 is what the wake owes.
+  assert.equal(brightnessToHoldForSleep({ stage: 2, held: 80, percent: 30, minPercent: 10, stored: 55 }), 80);
+  assert.equal(brightnessToHoldForSleep({ stage: 2, held: 80, percent: 0, minPercent: 10, stored: null }), 80);
+});
+
+test("hold: a second entry into stage 1 does not replace the held value", () => {
+  assert.equal(brightnessToHoldForSleep({ stage: 1, held: 65, percent: 30, minPercent: 10, stored: null }), 65);
+});
+
+test("hold: a sub-floor value is never held — the slider's last value, else the default", () => {
+  assert.equal(brightnessToHoldForSleep({ stage: 2, held: null, percent: 0, minPercent: 10, stored: 60 }), 60);
+  assert.equal(brightnessToHoldForSleep({ stage: 2, held: null, percent: 0, minPercent: 10, stored: null }),
+    DEFAULT_RESTORE_BRIGHTNESS_PERCENT);
+  assert.equal(brightnessToHoldForSleep({ stage: 1, held: null, percent: 5, minPercent: 10, stored: 0 }),
+    DEFAULT_RESTORE_BRIGHTNESS_PERCENT);
+});
+
+test("hold: nothing held as undefined counts as nothing held", () => {
+  assert.equal(brightnessToHoldForSleep({ stage: 2, held: undefined, percent: 45, minPercent: 10, stored: null }), 45);
+});
+
+test("hold: awake (stage 0) holds nothing new and leaves a held value alone", () => {
+  assert.equal(brightnessToHoldForSleep({ stage: 0, held: null, percent: 80, minPercent: 10, stored: null }), null);
+  assert.equal(brightnessToHoldForSleep({ stage: 0, held: 80, percent: 30, minPercent: 10, stored: null }), 80);
+});
+
+test("hold: driving the App rule through a direct 0 → 2 → 0 cycle restores the user's brightness", () => {
+  // The effect's rule, without React: hold on a sleep stage, restore and
+  // forget on wake. `panel` is what the backlight shows.
+  let held = null;
+  let panel = 80;
+  const user = 80;
+  const enter = (stage) => {
+    if (stage === 0) {
+      if (held === null) return;
+      panel = held;
+      held = null;
+      return;
+    }
+    held = brightnessToHoldForSleep({ stage, held, percent: user, minPercent: 10, stored: null });
+    panel = stage === 1 ? 30 : 0;
+  };
+  enter(2);
+  assert.equal(panel, 0);
+  assert.equal(held, 80, "the jump straight to stage 2 must hold a value");
+  enter(0);
+  assert.equal(panel, 80, "the wake gives the user's brightness back");
+  assert.equal(held, null);
+  // The ordinary cycle is unchanged.
+  enter(1);
+  enter(2);
+  assert.equal(held, 80);
+  enter(0);
+  assert.equal(panel, 80);
+});
+
 // ═══ Wiring — where the client applies the guards ══════════════════
 //
 // The helpers alone fix nothing: pin the call sites so a refactor of the
@@ -782,16 +855,19 @@ function callSites(fn) {
   return out;
 }
 
-test("App: the stage-1 capture goes through resolveUserBrightness and is persisted", () => {
+test("App: both sleep stages hold through brightnessToHoldForSleep, and the held value is persisted", () => {
   const src = stripComments(fs.readFileSync(APP_FILE, "utf8"));
   assert.match(
     src,
-    /if \(brightnessBeforeSleepRef\.current === null\) \{\s*brightnessBeforeSleepRef\.current = resolveUserBrightness\(\{\s*percent: brightnessPercent,\s*minPercent: brightnessMinPercent,\s*stored: readLastUserBrightness\(\),\s*\}\);\s*writeBrightnessBeforeSleep\(brightnessBeforeSleepRef\.current\);\s*\}/,
-    "stage 1 must capture resolveUserBrightness(...) (never a raw sub-floor value) and persist it",
+    /const holdBrightnessBeforeSleep = \(\) => \{\s*const toHold = brightnessToHoldForSleep\(\{\s*stage,\s*held: brightnessBeforeSleepRef\.current,\s*percent: brightnessPercent,\s*minPercent: brightnessMinPercent,\s*stored: readLastUserBrightness\(\),\s*\}\);\s*if \(toHold === brightnessBeforeSleepRef\.current\) return;\s*brightnessBeforeSleepRef\.current = toHold;\s*writeBrightnessBeforeSleep\(toHold\);\s*\};/,
+    "the held value must come from brightnessToHoldForSleep(...) (never a raw sub-floor value) and be persisted",
   );
+  // Stage 2 holds too, BEFORE its write to 0 %: a direct 0 → 2 jump skips stage 1.
+  assert.match(src, /if \(stage === 1\) \{\s*holdBrightnessBeforeSleep\(\);\s*axios\.post\("\/api\/brightness", \{ percent: sleepStage1Brightness \}\)/);
+  assert.match(src, /if \(stage === 2\) \{\s*holdBrightnessBeforeSleep\(\);\s*axios\.post\("\/api\/brightness", \{ percent: 0, allowOff: true \}\)/);
   const assigns = src.match(/brightnessBeforeSleepRef\.current = [^;(]+[;(]/g) || [];
-  assert.deepEqual(assigns, ["brightnessBeforeSleepRef.current = resolveUserBrightness(", "brightnessBeforeSleepRef.current = null;"],
-    "the pre-sleep ref is only ever set to the resolved value, or cleared");
+  assert.deepEqual(assigns, ["brightnessBeforeSleepRef.current = toHold;", "brightnessBeforeSleepRef.current = null;"],
+    "the pre-sleep ref is only ever set to the value to hold, or cleared");
 });
 
 test("App: the wake clears the persisted value and restores through the verified loop", () => {
@@ -829,7 +905,7 @@ test("only the slider records the user's choice: writeLastUserBrightness has one
   assert.match(m[1], /writeLastUserBrightness\(v\);/);
 });
 
-test("only the App's stage-1 capture persists the pre-sleep value; only the boot consumes it", () => {
+test("only the App's hold on a sleep stage persists the pre-sleep value; only the boot consumes it", () => {
   assert.deepEqual(callSites("writeBrightnessBeforeSleep"), { [path.join("components", "App", "index.js")]: 1 });
   assert.deepEqual(callSites("clearBrightnessBeforeSleep"), { [path.join("components", "App", "index.js")]: 1 });
   assert.deepEqual(callSites("takeBrightnessBeforeSleep"), { [path.join("hooks", "useScreenSaver.js")]: 1 });

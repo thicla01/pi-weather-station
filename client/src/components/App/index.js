@@ -9,9 +9,9 @@ import AmbientDebugPanel from "~/components/ambient/DebugPanel";
 import UpdateModal from "~/components/UpdateModal";
 import ScreenSaver from "~/components/ScreenSaver";
 import {
+  brightnessToHoldForSleep,
   clearBrightnessBeforeSleep,
   readLastUserBrightness,
-  resolveUserBrightness,
   restoreBrightnessVerified,
   writeBrightnessBeforeSleep,
 } from "~/services/brightnessRestore";
@@ -52,10 +52,11 @@ const App = () => {
 
   // Hardware-brightness orchestration on stage transitions.
   //
-  // Entering stage 1 → save the user's current brightness, apply the
+  // Entering stage 1 → hold the user's current brightness, apply the
   //   sleep-mode dim level (POST /api/brightness).
-  // Entering stage 2 → drop further to the hardware floor.
-  // Returning to stage 0 → restore the saved value.
+  // Entering stage 2 → drop further to the hardware floor; hold the
+  //   user's brightness first when stage 1 was skipped.
+  // Returning to stage 0 → restore the held value.
   //
   // The save/restore pair is wrapped in a ref so React's state updates
   // (which would otherwise race with the API call) don't interfere. Calls
@@ -66,37 +67,48 @@ const App = () => {
   useEffect(() => {
     if (!brightnessAvailable) return undefined;
 
+    // Hold the brightness to give back on wake: once per sleep, at the
+    // first sleep stage entered. That is stage 1 as a rule, and stage 2
+    // when the idle clock passes both thresholds between two ticks (sleep
+    // switched back on after a long idle spell, delays shortened on an
+    // idle kiosk, timers suspended) — until 2026-12 only stage 1 held it,
+    // so after such a jump stage 2 wrote 0 % with nothing held and the
+    // wake restored nothing. If the user changes brightness while asleep
+    // (e.g. by swiping in from a wake event), we deliberately don't hold
+    // again — restoring on wake puts us back to whatever was active at
+    // sleep onset, which is the principle-of-least-surprise behaviour.
+    //
+    // Never hold a value below the floor: a dark panel adopted across a
+    // reload would otherwise be "restored" on every wake (incident
+    // 2026-10-11). `brightnessToHoldForSleep` swaps it for the last
+    // slider value, or the default.
+    //
+    // The held value is also persisted per device: the ref dies with the
+    // page, and a page reloaded before the wake (kiosk relaunch, in-app
+    // update) restores the persisted value at boot instead of adopting
+    // the dim or dark panel (`planBootBrightness` in useScreenSaver).
+    const holdBrightnessBeforeSleep = () => {
+      const toHold = brightnessToHoldForSleep({
+        stage,
+        held: brightnessBeforeSleepRef.current,
+        percent: brightnessPercent,
+        minPercent: brightnessMinPercent,
+        stored: readLastUserBrightness(),
+      });
+      if (toHold === brightnessBeforeSleepRef.current) return;
+      brightnessBeforeSleepRef.current = toHold;
+      writeBrightnessBeforeSleep(toHold);
+    };
+
     if (stage === 1) {
-      // Capture the current value once on entry into stage 1, then
-      // dim. If the user changes brightness while stage 1 is active
-      // (e.g. by swiping in from a wake event), we deliberately don't
-      // re-capture — restoring on wake puts us back to whatever was
-      // active at sleep onset, which is the principle-of-least-surprise
-      // behaviour.
-      //
-      // Never capture a value below the floor: a dark panel adopted
-      // across a reload would otherwise be "restored" on every wake
-      // (incident 2026-10-11). `resolveUserBrightness` swaps it for the
-      // last slider value, or the default.
-      //
-      // The capture is also persisted per device: the ref dies with the
-      // page, and a page reloaded before the wake (kiosk relaunch, in-app
-      // update) restores the persisted value at boot instead of adopting
-      // the dim or dark panel (`planBootBrightness` in useScreenSaver).
-      if (brightnessBeforeSleepRef.current === null) {
-        brightnessBeforeSleepRef.current = resolveUserBrightness({
-          percent: brightnessPercent,
-          minPercent: brightnessMinPercent,
-          stored: readLastUserBrightness(),
-        });
-        writeBrightnessBeforeSleep(brightnessBeforeSleepRef.current);
-      }
+      holdBrightnessBeforeSleep();
       axios.post("/api/brightness", { percent: sleepStage1Brightness })
         .catch(() => undefined);
       return undefined;
     }
 
     if (stage === 2) {
+      holdBrightnessBeforeSleep();
       // Stage 2 always writes brightness 0 with allowOff: true so the
       // server bypasses its 10 % MIN_PERCENT floor. On panels that
       // honour 0, the backlight goes fully off (cleanest anti-burn-in
@@ -146,9 +158,9 @@ const App = () => {
     // A new stage transition (idle again, or user interaction) cancels an
     // in-flight retry loop so we never fight the newer brightness state.
     return () => { cancelled = true; };
-    // brightnessPercent intentionally NOT in the deps — it's read once via
-    // the ref on stage-1 entry; including it would re-trigger the dim API
-    // call every time the user nudged the brightness slider.
+    // brightnessPercent intentionally NOT in the deps — it's read once, on
+    // entry into the first sleep stage; including it would re-trigger the
+    // dim API call every time the user nudged the brightness slider.
   }, [stage, brightnessAvailable, sleepStage1Brightness, brightnessMinPercent]); // eslint-disable-line react-hooks/exhaustive-deps -- brightnessPercent intentionally omitted, see comment above
 
   useEffect(() => {
