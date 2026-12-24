@@ -796,6 +796,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     `npm ci --omit=dev`); a bare `git pull` is not enough.
 
 ### Fixed
+- **In-app update: the lock against two updates at once is no longer freed by a disconnect.**
+  `POST /api/update` runs `git pull` then `npm ci` behind a single-flight guard
+  (`server/singleFlight.js`), which released its lock when the response finished or when the client
+  disconnected. A disconnect does not stop the two commands: with the tab closed, the page reloaded,
+  the kiosk relaunched or a tunnel dropped during a slow pull (the page's request has no timeout),
+  the lock was free while they still ran, and a retry could start a second pull and install on the
+  same checkout, which is what the guard is there to prevent. Reproduced by a test on a real
+  socket: the client hangs up, and the guard reports itself free with the operation still running.
+  The lock is now released when the handler ends its response, and only then. This reverses the
+  choice of June 2026 (release on `close` too, "so a failed update can be retried immediately"); its
+  reason still holds, since a failed run answers and so frees the lock at once. `finish` could not
+  replace `close`: Node does not emit it once the client's socket is gone (checked by the same
+  test), so the guard hooks `res.end`. A guarded handler must therefore always end its response;
+  `/api/update` does, each of its commands having a timeout (5, 5, 5, 90 and 180 s) and every
+  branch answering. Not changed (ROADMAP › Technical debt): the lock follows the handler's answer,
+  so a pull or an install stopped by its timeout frees it while the command may still be finishing;
+  the lock is free during the 500 ms between the success answer and the restart; and the per-peer
+  guard of `/api/nearby-alerts` still frees a slot on a disconnect. Not exercised on a live update:
+  the disconnect case needs a real pull on `master`.
+  The change comes from [Aryeh95/Sweep](https://github.com/Aryeh95/Sweep) (`de49f7d`).
 - **Sleep mode: switched back on, it starts a fresh idle period instead of sleeping within seconds.**
   While sleep is off the idle watcher (`useIdleDetection`) has no listeners, and it kept the time of
   the last activity seen before sleep went off. Switch sleep back on hours later and the first tick
