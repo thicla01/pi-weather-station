@@ -796,6 +796,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     `npm ci --omit=dev`); a bare `git pull` is not enough.
 
 ### Fixed
+- **NWS alerts: messages that announce the end of an event are no longer shown, and the end time is
+  the event's.** Two faults of the NWS source, both read on the national feed of 2026-12-24
+  02:51 UTC (897 features). US locations only; ECCC alerts are not touched.
+  - `/alerts/active` keeps serving, for a while, messages that only say an event is over: "The Flood
+    Watch has been cancelled.", "Winds have decreased below advisory criteria.", "The Winter Storm
+    Watch has been replaced. Please see the latest information…". The feed had 36 of them (4
+    cancelled, 3 expired, 29 replaced), 30 of them of Moderate or Severe severity, so within the
+    tiers shown by default. `/api/weather-alerts` and `/api/nearby-alerts` returned each one as an
+    alert in effect (compared with master on live data, same points); the banner, the map overlay
+    and the Sense HAT read those lists (no screen was checked). Their P-VTEC action (`CAN`, `EXP`,
+    `UPG`) is the only field that tells them from a live message; `normalize` now drops a message
+    whose P-VTEC actions are all of that kind
+    (`isTerminalVtecMessage` in `server/govAlertSources/nws.js`). A message without P-VTEC is always
+    kept. The idea and the VTEC test come from [Aryeh95/Sweep](https://github.com/Aryeh95/Sweep)
+    (`df15f21`).
+  - `expiresAt` read NWS's `expires` before its `ends`. `expires` is the end of the message's
+    validity, the time by which NWS means to update it, and it passes while the event goes on: 78 of
+    the 861 live alerts of that feed carried an end time already past. For a point in Howard County,
+    Iowa, the server returned a red Winter Storm Warning that had "expired" 31 minutes earlier, when
+    it was in effect until the next noon. Read in the code, not seen on a screen: the "Expires"
+    chip prints that hour as it is (`ui/alertMetaFormat.js`), and `useDismissedAlerts` drops a
+    dismissal whose alert has expired, so a dismissed alert of that kind comes back at the next
+    minute tick. `expiresAt` is now `ends`, else `expires`: none of the 861 has an end time in the
+    past. NWS's own headline says "until" that same hour, and `/alerts/active` stops serving a
+    message once its `ends` has passed: no feature of two snapshots (02:51 and 03:16 UTC) had
+    `ends` in the past, and a notice with `ends` 03:00 and `expires` 03:45 was in the first and
+    gone from the second. Among alerts of equal severity the order can change, since the tie-break
+    is this end time. Sweep's other answer to this, dropping every alert whose `expiresAt` has
+    passed, was not taken: with `expires` read first it would hide those 78 alerts.
+  - Tests: `test/nwsEndedMessages.test.js`, on features of that feed.
 - **Sense HAT displays: the restart policy is now one systemd reads.** Both units (`pi-sensehat`,
   `pi-sensehat-clock`) said they stop after 3 failures in 2 minutes, but set
   `StartLimitIntervalSec=120` under `[Service]`, where systemd ignores it (it reads that key under

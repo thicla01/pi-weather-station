@@ -43,17 +43,63 @@ function cacheKey(lat, lon) {
   return `${lat.toFixed(1)},${lon.toFixed(1)}`;
 }
 
+// A P-VTEC string, as NWS puts it in `parameters.VTEC`:
+// `/O.CON.KARX.WS.W.0005.000000T0000Z-261224T1800Z/`. The first field is the
+// product class, the second the ACTION the message takes on the event.
+const PVTEC_ACTION_RE = /^\/[A-Z]\.([A-Z]{3})\./;
+
+// Actions that END an event for the zones of the message: CAN (cancelled), EXP
+// (expired or about to) and UPG (replaced by another product, which has its own
+// message). The others (NEW, CON, EXT, EXA, EXB, COR, ROU) leave it in effect.
+const TERMINAL_VTEC_ACTIONS = new Set(["CAN", "EXP", "UPG"]);
+
+/**
+ * Whether an NWS message only says that its event is over for its zones.
+ *
+ * `/alerts/active` keeps serving these messages for a while: "The Flood Watch
+ * has been cancelled.", "Winds have decreased below advisory criteria.", "The
+ * Winter Storm Watch has been replaced. Please see the latest information…".
+ * Shown as they come, each one reads as an alert in effect. The national feed
+ * of 2026-12-24 02:51 UTC had 36 of them among 897 features (4 CAN, 3 EXP,
+ * 29 UPG), every one with a single P-VTEC string, and `messageType` "Alert" or
+ * "Update" like any live message — so the P-VTEC action is the only field that
+ * tells them apart.
+ *
+ * A message is terminal when it carries at least one P-VTEC string and EVERY
+ * one of them has a terminal action. One that ends an event while it issues or
+ * continues another keeps its place (not seen in that feed; decided for the
+ * safe side). A message with no P-VTEC (a Special Weather Statement) is never
+ * terminal.
+ *
+ * Idea and VTEC test from Aryeh95/Sweep (`df15f21`).
+ *
+ * @param {Object} feature GeoJSON feature from /alerts/active
+ * @returns {Boolean} true when every P-VTEC action of the message is terminal
+ */
+function isTerminalVtecMessage(feature) {
+  const raw = feature?.properties?.parameters?.VTEC;
+  if (!Array.isArray(raw)) return false;
+  const actions = [];
+  for (const entry of raw) {
+    const match = typeof entry === "string" ? PVTEC_ACTION_RE.exec(entry.trim()) : null;
+    if (match) actions.push(match[1]);
+  }
+  return actions.length > 0 && actions.every((action) => TERMINAL_VTEC_ACTIONS.has(action));
+}
+
 /**
  * Translate one NWS feature into the orchestrator's normalised
  * shape. NWS is English-only — the FR fields mirror EN so the
  * client can pick by locale without branching on source.
  *
  * @param {Object} feature GeoJSON feature from /alerts/active
- * @returns {Object|null} normalised alert, or null if missing required fields
+ * @returns {Object|null} normalised alert, or null if it misses required
+ *   fields or only announces the end of its event (`isTerminalVtecMessage`)
  */
 function normalize(feature) {
   const p = feature?.properties;
   if (!p || !p.event) return null;
+  if (isTerminalVtecMessage(feature)) return null;
   // Cap watches at moderate so a CAP-Severe Flood/Tornado Watch doesn't
   // render red like a Warning (see capWatchSeverity / ROADMAP item #184).
   const severity = capWatchSeverity(normalizeSeverity(p.severity), isWatchEvent(p.event));
@@ -91,7 +137,21 @@ function normalize(feature) {
     // provide rather than rendering empty placeholders.
     sentAt: p.sent || p.effective || null,
     senderName: p.senderName || null,
-    expiresAt: p.expires || p.ends || null,
+    // When the alert stops being in effect: `ends` (the end of the EVENT),
+    // else `expires`. `expires` is the end of the MESSAGE's validity — the
+    // time by which NWS means to update it — and it passes while the event
+    // goes on: a Winter Storm Warning sent at 12:21 with `expires` 20:30 and
+    // `ends` noon the next day, still served after 20:30. Read first, as it
+    // was until 2026-12, `expires` gave 78 of the 861 live alerts of the
+    // 2026-12-24 feed an end time already past (the "Expires" chip prints
+    // it as it is, and `useDismissedAlerts` purges a dismissal whose alert
+    // has expired); `ends` first gives none. NWS's own headline says "until
+    // <ends>", and `/alerts/active` stops serving a message once its `ends`
+    // has passed (two snapshots 25 min apart: none with `ends` in the past,
+    // and a notice gone between its `ends` and its later `expires`). A
+    // message without `ends` (Flood Warning until further notice, Special
+    // Weather Statement) keeps `expires`.
+    expiresAt: p.ends || p.expires || null,
     areaDesc: p.areaDesc || null,
     // GeoJSON Polygon / MultiPolygon when the alert is geo-targeted
     // (Tornado Warning, Severe Thunderstorm Warning with a specific
@@ -398,6 +458,7 @@ module.exports = {
   resolveStatesForCircle,
   fetchAlertsForArea,
   // Internal helpers exposed for unit tests (circleBboxCorners →
-  // test/nearbyAlerts.test.js; normalize + mapInBatches → test/nwsTestStatus.test.js).
-  __test: { circleBboxCorners, normalize, mapInBatches },
+  // test/nearbyAlerts.test.js; normalize + mapInBatches → test/nwsTestStatus.test.js;
+  // normalize + isTerminalVtecMessage → test/nwsEndedMessages.test.js).
+  __test: { circleBboxCorners, normalize, mapInBatches, isTerminalVtecMessage },
 };
