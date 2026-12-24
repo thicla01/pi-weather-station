@@ -11,7 +11,9 @@ import { useEffect, useRef, useState } from "react";
  *
  * The hook is a no-op when `enabled` is false — no listeners, no interval,
  * stage stays at 0. Flipping `enabled` on/off mid-session attaches and
- * detaches cleanly.
+ * detaches cleanly, and switching it on starts a fresh idle period: the
+ * thresholds count from that moment, not from the last activity seen before
+ * it went off.
  *
  * Activity counts as: pointermove, pointerdown, touchstart, keydown, wheel.
  * Programmatic state changes (data refreshes, polling, etc.) do NOT count —
@@ -53,13 +55,22 @@ export default function useIdleDetection({
       // Stay at stage 0 (enforced during render above) and skip all the
       // listeners / interval. Cleaner than running them and
       // short-circuiting in the interval body.
+      //
+      // Forget the last activity. With the listeners off, nothing records
+      // what happens while sleep is off, not even the tap that switches it
+      // back on. Kept, as it was until 2026-12, that time made a kiosk
+      // whose sleep was switched back on hours later go to sleep at the
+      // first tick, straight at stage 2, under the finger that had just
+      // touched the toggle. Back at 0, the arm below stamps a new baseline.
+      lastActivityRef.current = 0;
       return undefined;
     }
-    // Stamp the baseline only on the FIRST arm (ref still 0) — re-runs on
-    // settings changes keep the real last-activity timestamp, exactly like
-    // the old mount-time `useRef(Date.now())` init. Re-stamping on every
-    // re-run would wake a sleeping kiosk whenever sleep settings are saved
-    // REMOTELY (SSH tunnel), where no on-kiosk interaction happened.
+    // Stamp the baseline when the ref is at 0: on the first arm, and on an
+    // arm that follows a time with sleep off. Re-runs on settings changes
+    // WHILE sleep stays on keep the real last-activity timestamp, exactly
+    // like the old mount-time `useRef(Date.now())` init: re-stamping on
+    // every re-run would wake a sleeping kiosk whenever sleep settings are
+    // saved REMOTELY (SSH tunnel), where no on-kiosk interaction happened.
     if (lastActivityRef.current === 0) {
       lastActivityRef.current = Date.now();
     }
