@@ -796,6 +796,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     `npm ci --omit=dev`); a bare `git pull` is not enough.
 
 ### Fixed
+- **Sleep mode: switched back on, it starts a fresh idle period instead of sleeping within seconds.**
+  While sleep is off the idle watcher (`useIdleDetection`) has no listeners, and it kept the time of
+  the last activity seen before sleep went off. Switch sleep back on hours later and the first tick
+  found the kiosk idle past both thresholds: the screensaver came up within a second or two,
+  straight at stage 2, under the finger that had just touched the toggle (that tap is not counted,
+  no listener being on when it lands). The hook now forgets the last-activity time when sleep goes
+  off, so the thresholds count from the moment sleep is switched on. A settings change made while
+  sleep stays on still keeps the real last-activity time, as before: stamping a new one there would
+  wake a sleeping kiosk whenever sleep settings are saved remotely. With a stubbed backlight, sleep
+  off, the page's clock moved 6 h ahead, sleep on: the previous build wrote 0 % within 4 s; this one
+  wrote nothing for 8 s, then 30 % once the clock passed the stage-1 delay counted from the switch,
+  0 % at stage 2, and 80 % at the wake. Not checked on a real backlight nor on a Pi. The sleep
+  toggle has two writers, the settings read at page load and the toggle in Settings; nothing reads
+  the settings again while the page runs, so only a tap on that toggle starts a fresh period.
 - **Sleep mode: a kiosk that goes straight to deep sleep no longer wakes on a black screen.** The
   page held the brightness to give back on wake only as it entered stage 1 (the dimmed screensaver).
   The idle clock can pass both thresholds between two of its ticks, so the page goes from awake
@@ -810,9 +824,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   restores it at boot). On the same stub the wake writes the pre-sleep value back in three runs:
   the clock moved ahead, the ordinary stage 1 then stage 2, and sleep switched off then on in
   Settings with the clock moved in between. Not checked on a real backlight nor on a Pi; the two
-  other triggers are read in the code. Not changed: a kiosk whose sleep is switched back on after a
-  long idle spell still goes to sleep within seconds (`useIdleDetection` keeps the last-activity
-  time; seen in that third run); it now wakes at the right brightness.
+  other triggers are read in the code. Left as it was by this change: a kiosk whose sleep is switched
+  back on after a long idle spell went to sleep within seconds (seen in that third run); the entry
+  above deals with it.
   The idea of holding at stage 2 too comes from [Aryeh95/Sweep](https://github.com/Aryeh95/Sweep)
   (`081dcd9`).
 - **NWS alerts: messages that announce the end of an event are no longer shown, and the end time is
