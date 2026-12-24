@@ -5,8 +5,19 @@
 // `npm ci` is the motivating case: two of those running at once on the same
 // checkout can corrupt node_modules / the working tree. The guard lets the
 // first request through and 409s any request that arrives while one is still
-// in flight, auto-releasing when the response finishes (or the client
-// disconnects) so a failed run can simply be retried.
+// in flight. The lock is released when the HANDLER ends its response, so a
+// failed run, which answers, can be retried at once. It is NOT released when
+// the client disconnects: a closed tab does not stop a `git pull`.
+//
+// What this asks of a guarded handler: always end its response. One that
+// never does holds the lock until the process restarts (before 2026-12 a
+// disconnect freed it). `/api/update` complies: each `exec` before its answer
+// has a timeout (5, 5, 5, 90 and 180 s) and every branch answers.
+//
+// The lock follows the handler's ANSWER, not the commands themselves. When an
+// `exec` times out, the handler answers and the lock is freed, while the
+// command it stopped may still be finishing (the updater's own 504 says the
+// pull "may have completed in the background"). See ROADMAP › Technical debt.
 //
 // `createPerPeerConcurrencyGuard` instead caps how many requests a single
 // remote peer may have in flight at once on a resource-amplifying endpoint
@@ -36,18 +47,31 @@ function createSingleFlightGuard(opts = {}) {
       return res.status(409).json({ error: true, reason, message });
     }
     busy = true;
-    // Release once this response settles, however it settles: a normal
-    // finish, an error response, or the client hanging up early. On the first
-    // fire, detach BOTH listeners so a later `close` from this same (already
-    // finished) response can never release a *subsequent* request's lock —
-    // the guard stays correct even when reused on a concurrent endpoint.
-    const release = () => {
-      busy = false;
-      res.removeListener("finish", release);
-      res.removeListener("close", release);
+    // Release when the handler ends its response, by any path that goes
+    // through `res.end` (`res.json`, `res.send`, the error handler) — which
+    // the updater does once `git pull` / `npm ci` have finished, failed or
+    // timed out. Until 2026-12 the lock was also released on `close`: a closed
+    // tab, a reload, a kiosk relaunch or a dropped tunnel freed it while the
+    // child processes were still running, and a retry could start a second
+    // pull + install on the same checkout — the very thing this guard is
+    // for. `finish` cannot stand in for `end`: Node does not emit it once the
+    // client's socket is gone, so the lock would never be freed after a
+    // disconnect. The change comes from Aryeh95/Sweep (`de49f7d`).
+    //
+    // `released` belongs to THIS request: a second `end()` or any late event
+    // of this response can never free the lock of a later request.
+    let released = false;
+    const end = res.end;
+    res.end = function endAndRelease(...args) {
+      try {
+        return end.apply(this, args);
+      } finally {
+        if (!released) {
+          released = true;
+          busy = false;
+        }
+      }
     };
-    res.once("finish", release);
-    res.once("close", release);
     return next();
   }
 
