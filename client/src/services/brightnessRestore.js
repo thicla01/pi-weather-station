@@ -253,6 +253,44 @@ function resolveUserBrightness({
 }
 
 /**
+ * The brightness the sleep effect holds, to give back on wake, as it enters
+ * `stage`. Pure so every branch is unit-testable.
+ *
+ * - A sleep stage (1 or 2) with nothing held yet → the user's brightness
+ *   (`resolveUserBrightness`: the current value, or the slider's last value
+ *   or the default when the current one is under the floor).
+ * - A sleep stage with a value already held → that value. Stage 2 after
+ *   stage 1 keeps what stage 1 held: by then the current value is no longer
+ *   the user's.
+ * - Awake (stage 0, or anything else) → `held` as it is; the wake restore is
+ *   the caller's.
+ *
+ * Stage 2 holds as stage 1 does because the idle clock can pass both
+ * thresholds between two ticks, so the page goes from awake straight to
+ * stage 2: sleep switched back on after a long idle spell (the idle
+ * listeners are off while sleep is off, and the last-activity time is kept),
+ * delays shortened on an idle kiosk, timers suspended for a while. Until
+ * 2026-12 only stage 1 held a value: after such a jump the stage-2 write put
+ * the panel at 0 % with nothing held, and the wake restored nothing — an
+ * awake page on a black screen (reproduced on a stubbed backlight). The idea
+ * of holding at stage 2 too comes from Aryeh95/Sweep (`081dcd9`).
+ *
+ * @param {object} p parameters
+ * @param {Number} p.stage sleep stage being entered (0 awake, 1, 2)
+ * @param {Number|null|undefined} p.held value already held for this sleep, or null
+ * @param {Number|null|undefined} p.percent current brightness (React state)
+ * @param {Number|null} [p.minPercent] the server's floor
+ * @param {Number|null} [p.stored] last slider value (`readLastUserBrightness`), or null
+ * @returns {Number|null|undefined} the value to hold: a percent within
+ *   [minPercent, 100] on a sleep stage, `held` unchanged otherwise
+ */
+function brightnessToHoldForSleep({ stage, held, percent, minPercent, stored }) {
+  if (stage !== 1 && stage !== 2) return held;
+  if (typeof held === "number") return held;
+  return resolveUserBrightness({ percent, minPercent, stored });
+}
+
+/**
  * What a freshly mounted page does with the brightness it reads at boot.
  * A new page always starts awake, so if the previous page went to sleep and
  * never woke, its wake restore is still owed. Pure so every branch is
@@ -445,6 +483,7 @@ module.exports = {
   nextRestoreAction,
   restoreBrightnessVerified,
   resolveUserBrightness,
+  brightnessToHoldForSleep,
   planBootBrightness,
   readLastUserBrightness,
   writeLastUserBrightness,
