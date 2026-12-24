@@ -13,6 +13,7 @@ const { getCounters } = require("./requestCounter");
 const { getResponseTimeStats } = require("./responseTimer");
 const { getRemoteClients } = require("./clientTracker");
 const { detectSenseHatVersion } = require("./sensehatModeCtrl");
+const { pathForLog } = require("./errorHandler");
 
 const PROVIDER_STATUS_TTL = 30 * 60 * 1000;
 
@@ -533,15 +534,22 @@ const LOG_LINES = 100;
 /**
  * Log a request blocked by the localhostOnly gate
  *
+ * The URL is the remote client's text: what is kept and logged is its path,
+ * without the query string and cut at 200 characters (`pathForLog`, the rule
+ * of the error log). Until 2026-12 the whole URL went into `server.log` and
+ * into the events the Debug panel lists, several kilobytes a line if the
+ * client wished.
+ *
  * @param {String} ip
  * @param {String} method
- * @param {String} url
+ * @param {String} url the request's URL, as received
  */
 function logSecurityEvent(ip, method, url) {
-  const event = { time: new Date().toISOString(), ip, method, url };
+  const path = pathForLog(url);
+  const event = { time: new Date().toISOString(), ip, method, url: path };
   securityEvents.unshift(event);
   if (securityEvents.length > MAX_SECURITY_EVENTS) securityEvents.pop();
-  console.log(`[security] BLOCKED ${method} ${url} from ${ip}`);
+  console.log(`[security] BLOCKED ${method} ${path} from ${ip}`);
 }
 
 /**
@@ -666,4 +674,9 @@ function getFanSpeed(req, res) {
 // `recordServiceCall` for (updateChecker's GitHub API check, cached
 // 1 h, never goes through `recordServiceCall`, and the updater's
 // `git pull` is a one-shot child process).
-module.exports = { getDebugInfo, getCpuTemp, getFanSpeed, logSecurityEvent, initServerInfo, fetchProviderStatus };
+module.exports = {
+  getDebugInfo, getCpuTemp, getFanSpeed, logSecurityEvent, initServerInfo, fetchProviderStatus,
+  // The stored security events, for unit tests (the HTTP route that serves
+  // them also probes the network).
+  __test: { securityEvents },
+};

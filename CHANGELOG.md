@@ -1107,6 +1107,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   in-app updater applies the fix; it takes effect on the next page load.
 
 ### Security
+- **A refused request leaves its path in the log, not its whole URL.** The `[security] BLOCKED`
+  lines of `server.log`, and the security events the Debug panel lists, carried the URL of the
+  refused request as the remote client sent it, query string included. Node accepts a URL of
+  about 16 000 characters (measured on the server: 16 300 characters are routed, 17 000 get a
+  431), so each refusal could write that much to a log that is rotated daily. They now carry the
+  path alone, without its query string and cut at 200 characters: the rule the error log already
+  followed (`pathForLog`, now exported by `server/errorHandler.js`). A refusal's line stays
+  within some 300 characters whatever the client sends. In the Debug panel, a blocked
+  `DELETE /setting?key=…` now reads `DELETE /setting`. New `test/securityEventLog.test.js`.
 - **A client can no longer add rows to the server's response-time table.** The table behind the
   Debug panel's server response times was keyed on the request's path, with only the tile
   coordinates collapsed. The tile route takes any text for its style (`/api/tiles/<anything>/1/2/3`;
