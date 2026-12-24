@@ -479,6 +479,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   "Dependency batch of 2026-12-19". CI only: nothing changes on a Pi. (PR #480)
 
 ### Changed (dependency maintenance, 2026-12)
+- **`css-what` 6.2.2 → 8.1.0 by an `overrides` entry, 2026-12-24 (Dependabot alert 91).** A
+  development dependency of the client build, never installed on a Pi: `html-webpack-plugin` →
+  `pretty-error` → `renderkid` → `css-select` 4.3.0, which asks for `css-what` ^6.0.1. The
+  advisory (GHSA-4x64-245j-54h4, medium; its two siblings GHSA-9j36-46c5-8qff and
+  GHSA-2xp8-p559-r942 had been dismissed automatically by GitHub) is fixed in 8.1.0 only, and
+  `renderkid` has had no release since 2022, so no Dependabot PR could come.
+  `client/package.json` now carries `"overrides": { "css-what": "^8.1.0" }`, and the lockfile
+  changes by that one package. **No client bundle rebuild:** rebuilt under Node 24 from an
+  emptied `dist`, before and after the override, the thirteen files are byte-identical to the
+  committed ones. `css-what` only parses the selectors `renderkid` writes to lay out a build
+  error, which a passing build never does, so the chain was called directly: `css-what`,
+  `css-select`, `renderkid`, `pretty-error` and html-webpack-plugin's own error formatter give
+  the same output with 6.2.2 and with 8.1.0, under Node 22.14 and Node 24.21. `css-what` 8 is
+  ESM-only and `css-select` 4 is CommonJS, so it is loaded through `require(esm)`, which needs
+  Node 22.12 or later; the client build already needs 22.18 for Babel 8. Lint clean, 1 637
+  tests. The entry is to go once upstream asks for `css-what` 8 itself (ROADMAP, "Dependency
+  batch of 2026-12-19"). Build tooling only: nothing changes on a Pi.
 - **Dependency maintenance, 2026-12-22.** Four Dependabot PRs from the weekly run of 2026-12-21,
   merged on master `4bb6c984`; **client bundle rebuilt** (one file) and one line of server code
   changed for a deprecation the batch brought in. Each PR was verified after the merge in a
