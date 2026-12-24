@@ -7,11 +7,13 @@ All endpoints are served by the Express server on port **8443 (HTTPS)**. If no T
 **Rate limits (per connection socket peer — `req.socket.remoteAddress`, not the X-Forwarded-For-spoofable `req.ip`):**
 - Every public `GET /api/*` read except map tiles, `/api/is-local` and `/api/cert.pem`: **120 req / min**
 - Map tiles: **600 req / min**
-- Not rate limited: `/api/is-local`, `/api/cert.pem`, and every localhost-only route (`/api/debug*`, `/api/update`, `/api/update-check/force`, and the localhost-only POSTs)
+- `GET /settings` and `GET /api/cert.pem`: **120 req / min for a remote peer** (one counter for the two; a page asks for `/settings` several times while it starts); requests from the Pi itself are not counted
+- Every localhost-only route (the settings writes, `/api/debug*`, `/api/update`, `/api/update-check/force` and the localhost-only POSTs): a remote request is refused whatever happens, and a limiter in front of the gate, with a counter of its own, bounds the refusals. A remote peer gets `403` for its first **60 requests / min** to these routes, then `429`. Requests from the Pi itself are not counted
+- Not rate limited: `/api/is-local` and `/geolocation`
 
 **Access levels:**
 - 🌐 **Public** — accessible from any client (localhost and remote when `ALLOW_REMOTE=true`)
-- 🔒 **Localhost only** — always restricted to the Pi itself (`127.0.0.1` / `::1`), regardless of `ALLOW_REMOTE`
+- 🔒 **Localhost only** — always restricted to the Pi itself (`127.0.0.1` / `::1`), regardless of `ALLOW_REMOTE`. A remote request is answered `403`, or `429` (`Too many requests`, not JSON) once that peer is past 60 refused requests in the minute; each `403` from a route other than `/api/debug*` leaves one `[security] BLOCKED <method> <path> from <peer>` line in the server log (the path without its query string, cut at 200 characters)
 
 **Security response headers:** every response carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and `Content-Security-Policy: frame-ancestors 'none'`; `X-Powered-By` is suppressed. No HSTS (self-signed cert + HTTP fallback) and no script/style CSP (the SPA uses runtime inline styles). See `server/securityHeaders.js`.
 
@@ -22,7 +24,7 @@ All endpoints are served by the Express server on port **8443 (HTTPS)**. If no T
 ### `GET /settings`
 Returns the current settings.
 
-- **Access:** 🌐 Public
+- **Access:** 🌐 Public — rate limited for remote peers (120 req/min, a counter shared with `GET /api/cert.pem`); the Pi itself is not counted, since its page cannot start without this answer
 - **Response (localhost):** full settings object including API key values and the entire `indoorTemperature` block
 - **Response (remote):** projected through the settings whitelist first (**default-deny** — any key not on the allow-list is dropped, so an unknown/secret-bearing key can never leak verbatim), then API key fields are replaced by booleans (`true` if configured, `false` otherwise) and the `indoorTemperature` block is stripped entirely (it contains a Homebridge password). "Configured" means the server would use the key: an `anthropicApiKey` still set to the `"key"` placeholder from `settings.example.json` masks to `false`, the same rule as the AI summary's no-key 503 (`settingsCtrl.isApiKeyConfigured`). The other key fields are sent upstream as stored, placeholder included, so for them only a missing or empty value is `false`
 
@@ -996,7 +998,7 @@ If the client itself cannot reach the server (network failure), the dot paints r
 ### `GET /api/cert.pem`
 Serves the Pi's self-signed root CA certificate (`server/ca-cert.pem`) as a downloadable `.pem` file for the Settings panel's "Trust this Pi on this device" affordance. Lets users install + trust the cert in iOS / macOS / Android / Windows for a clean PWA experience without a security warning every visit.
 
-- **Access:** 🌐 Public — rate limit not applied (small static payload, served once per device)
+- **Access:** 🌐 Public — rate limited for remote peers (120 req/min, a counter shared with `GET /settings`); the Pi itself is not counted
 - **Query params:** none
 - **Response headers:** `Content-Type: application/x-x509-ca-cert` (triggers the iOS "install profile" flow when opened from Safari), `Content-Disposition: attachment; filename="pi-weather-cert.pem"`
 - **Response body:** the PEM-encoded root CA from `server/ca-cert.pem` (the artefact to trust); falls back to the leaf `server/cert.pem` on legacy installs without a CA. Returns `404` when no cert file exists.

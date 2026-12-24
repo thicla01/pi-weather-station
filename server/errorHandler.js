@@ -77,6 +77,19 @@ function errorStatus(err, res) {
 }
 
 /**
+ * The path of a request as a log line may carry it: without its query string
+ * (coordinates, keys), and cut at 200 characters (the client chooses the URL,
+ * and Node accepts one of several kilobytes).
+ *
+ * @param {*} url - The request's URL (`req.originalUrl`), query string included.
+ * @returns {string} The path alone, at most 200 characters plus an ellipsis; `?` when there is none.
+ */
+function pathForLog(url) {
+  const rawPath = String(url || "").split("?")[0] || "?";
+  return rawPath.length > MAX_DETAIL_CHARS ? `${rawPath.slice(0, MAX_DETAIL_CHARS)}…` : rawPath;
+}
+
+/**
  * The one log line (plus, for a 5xx, its redacted stack frames) for an error.
  *
  * @param {*} err - The error passed to next().
@@ -86,8 +99,7 @@ function errorStatus(err, res) {
  */
 function formatErrorLine(err, req, status) {
   const method = (req && req.method) || "?";
-  const rawPath = String((req && (req.originalUrl || req.url)) || "").split("?")[0] || "?";
-  const path = rawPath.length > MAX_DETAIL_CHARS ? `${rawPath.slice(0, MAX_DETAIL_CHARS)}…` : rawPath;
+  const path = pathForLog(req && (req.originalUrl || req.url));
   const isObj = err !== null && typeof err === "object";
   let kind;
   let detail = "";
@@ -167,4 +179,4 @@ function makeTerminalErrorHandler({ log = (line) => console.error(line) } = {}) 
 
 const terminalErrorHandler = makeTerminalErrorHandler();
 
-module.exports = { terminalErrorHandler, makeTerminalErrorHandler, formatErrorLine, redactSecrets, errorStatus };
+module.exports = { terminalErrorHandler, makeTerminalErrorHandler, formatErrorLine, pathForLog, redactSecrets, errorStatus };

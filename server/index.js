@@ -124,6 +124,7 @@ const { checkForUpdate, clearCache: clearUpdateCache } = require("./updateChecke
 // first call and goes away in the next major.
 const { rateLimit } = require("express-rate-limit");
 const { socketPeerKeyGenerator } = require("./rateLimitKey");
+const { remoteLimiterOptions, REMOTE_READ_LIMIT_MAX, GATE_LIMIT_MAX } = require("./remoteLimiter");
 const { securityHeaders } = require("./securityHeaders");
 const { terminalErrorHandler } = require("./errorHandler");
 const { createSingleFlightGuard, createPerPeerConcurrencyGuard } = require("./singleFlight");
@@ -607,6 +608,18 @@ const debugLocalhostOnly = (req, res, next) => {
   next();
 };
 
+// Remote peers only; the local peer is never counted (see remoteLimiter.js
+// for why, and for why these are two counters).
+//   - remoteReadLimiter (120/min): the two reads that answer remote clients
+//     outside apiLimiter, GET /settings and GET /api/cert.pem.
+//   - gateLimiter (60/min): goes BEFORE `localhostOnly` / `debugLocalhostOnly`
+//     on every gated route. A remote request to one of them is refused
+//     whatever happens; the limiter bounds how many refusals (and
+//     `[security] BLOCKED` log lines) one peer can cause.
+//     test/remoteLimiter.test.js fails when a gated route lacks it.
+const remoteReadLimiter = rateLimit(remoteLimiterOptions(socketIsLocal, REMOTE_READ_LIMIT_MAX));
+const gateLimiter = rateLimit(remoteLimiterOptions(socketIsLocal, GATE_LIMIT_MAX));
+
 // Open the URL in the default browser only in interactive dev mode (npm
 // start in a terminal). In a kiosk service environment, this would launch
 // a non-kiosk Chromium that wins the race against start-server's
@@ -659,7 +672,7 @@ if (sslOptions) {
   });
 }
 
-app.get("/settings", getSettings);
+app.get("/settings", remoteReadLimiter, getSettings);
 // All settings writes are localhostOnly — including for advanced.ai.* keys
 // which look benign (booleans, no secrets). Two reasons, both worth keeping:
 //   1. Security boundary: a single, clear rule ("no writes from remote ever")
@@ -672,10 +685,10 @@ app.get("/settings", getSettings);
 // If you're tempted to relax this for "harmless preferences", remember the
 // ambient SettingsPanel already shows the section read-only on remote with a
 // notice pointing the user to the SSH-tunnel workflow.
-app.post("/settings", localhostOnly, createSettingsFile);
-app.put("/settings", localhostOnly, replaceSettings);
-app.patch("/setting", localhostOnly, setSetting);
-app.delete("/setting", localhostOnly, deleteSetting);
+app.post("/settings", gateLimiter, localhostOnly, createSettingsFile);
+app.put("/settings", gateLimiter, localhostOnly, replaceSettings);
+app.patch("/setting", gateLimiter, localhostOnly, setSetting);
+app.delete("/setting", gateLimiter, localhostOnly, deleteSetting);
 
 app.get("/geolocation", getCoords);
 
@@ -698,7 +711,7 @@ app.get("/api/is-local", (req, res) => {
 // who need this — the cert is a public artefact (the public key
 // is in every TLS handshake anyway), only the private key in
 // `key.pem` is sensitive and never served.
-app.get("/api/cert.pem", (req, res) => {
+app.get("/api/cert.pem", remoteReadLimiter, (req, res) => {
   // Serve the ROOT CA cert (ca-cert.pem) — that's the artefact
   // users install in their device's trust store. The server's
   // leaf cert (cert.pem) is presented in the TLS handshake and
@@ -730,12 +743,12 @@ app.get("/api/weather-summary", apiLimiter, getWeatherSummary);
 app.get("/api/sensehat",            apiLimiter, getSenseHatData);
 app.get("/api/sensehat-available",  apiLimiter, getSenseHatAvailable);
 app.get("/api/sensehat-mode",       apiLimiter, getSenseHatMode);
-app.post("/api/sensehat-mode",      localhostOnly, setSenseHatMode);
+app.post("/api/sensehat-mode",      gateLimiter, localhostOnly, setSenseHatMode);
 app.get("/api/sensehat-clock-brightness",  apiLimiter, getClockBrightness);
-app.post("/api/sensehat-clock-brightness", localhostOnly, setClockBrightness);
+app.post("/api/sensehat-clock-brightness", gateLimiter, localhostOnly, setClockBrightness);
 app.get("/api/sensehat-radar-brightness",  apiLimiter, getRadarBrightness);
-app.post("/api/sensehat-radar-brightness", localhostOnly, setRadarBrightness);
-app.post("/api/kiosk-location",            localhostOnly, postKioskLocation);
+app.post("/api/sensehat-radar-brightness", gateLimiter, localhostOnly, setRadarBrightness);
+app.post("/api/kiosk-location",            gateLimiter, localhostOnly, postKioskLocation);
 app.get("/api/indoor-temperature",  apiLimiter, getIndoorTemperature);
 
 const { getAirQuality } = require("./airQualityCtrl");
@@ -807,7 +820,7 @@ app.get("/api/update-check", apiLimiter, async (req, res) => {
   }
 });
 
-app.all("/api/update-check/force", localhostOnly, async (req, res) => {
+app.all("/api/update-check/force", gateLimiter, localhostOnly, async (req, res) => {
   clearUpdateCache();
   try {
     const result = await checkForUpdate();
@@ -833,7 +846,7 @@ const updateGuard = createSingleFlightGuard({
   message: "An update is already running on this device. Wait for it to finish, then retry.",
 });
 
-app.post("/api/update", localhostOnly, updateGuard, (req, res) => {
+app.post("/api/update", gateLimiter, localhostOnly, updateGuard, (req, res) => {
   const projectRoot = path.join(__dirname, "..");
 
   // ── Pre-flight checks ──
@@ -1011,9 +1024,9 @@ app.post("/api/update", localhostOnly, updateGuard, (req, res) => {
   });
 });
 
-app.get("/api/debug", debugLocalhostOnly, getDebugInfo);
-app.get("/api/debug/cpu-temp", debugLocalhostOnly, getCpuTemp);
-app.get("/api/debug/fan-speed", debugLocalhostOnly, getFanSpeed);
+app.get("/api/debug", gateLimiter, debugLocalhostOnly, getDebugInfo);
+app.get("/api/debug/cpu-temp", gateLimiter, debugLocalhostOnly, getCpuTemp);
+app.get("/api/debug/fan-speed", gateLimiter, debugLocalhostOnly, getFanSpeed);
 
 // Display brightness — read open to anyone (for the client to know whether
 // to render the slider), write localhost-only (the brightness physically
@@ -1023,7 +1036,7 @@ app.get("/api/debug/fan-speed", debugLocalhostOnly, getFanSpeed);
 // `ed-ddc-server` (a ~150 ms execSync) per call, so an unrated GET could be
 // spammed to block the event loop. The write stays localhost-only.
 app.get("/api/brightness", apiLimiter, getBrightness);
-app.post("/api/brightness", localhostOnly, setBrightness);
+app.post("/api/brightness", gateLimiter, localhostOnly, setBrightness);
 
 // Kiosk display-scale override — read open (the client needs to know whether
 // to render the control + what Auto resolves to), write localhost-only. Like
@@ -1034,11 +1047,11 @@ app.post("/api/brightness", localhostOnly, setBrightness);
 // business changing it. Used to correct the auto-detected
 // scale when a panel's EDID misreports its physical size.
 app.get("/api/display-scale", apiLimiter, getDisplayScale);
-app.post("/api/display-scale", localhostOnly, setDisplayScale);
+app.post("/api/display-scale", gateLimiter, localhostOnly, setDisplayScale);
 // Relaunch the kiosk browser so a changed display scale takes effect (it's a
 // browser launch flag). localhost-only — it cycles the Pi's physical kiosk.
 // NOT a server restart: spawns relaunch-kiosk.sh detached and returns at once.
-app.post("/api/relaunch-kiosk", localhostOnly, relaunchKiosk);
+app.post("/api/relaunch-kiosk", gateLimiter, localhostOnly, relaunchKiosk);
 
 // The terminal error handler — keep it the LAST middleware (after every route).
 // Express 5.3's default handler logs the whole error object, so a malformed
