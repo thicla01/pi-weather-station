@@ -283,5 +283,7 @@ test("client: the legend's scale has LibreWXR's own six colours", () => {
     "--rc-tile-5": "#ff4400",
     "--rc-tile-6": "#990000",
   });
-  assert.match(masked(MAP_FILE), /data-radar-palette=\{radarSource === "librewxr" \? "librewxr" : undefined\}/);
+  // The palette follows the source the map DRAWS, not the setting: while
+  // RainViewer stands in for LibreWXR the legend shows RainViewer's colours.
+  assert.match(masked(MAP_FILE), /data-radar-palette=\{drawnSource === "librewxr" \? "librewxr" : undefined\}/);
 });

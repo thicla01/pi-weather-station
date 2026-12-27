@@ -379,6 +379,9 @@
       "frameCounts": "{{past}} imágenes pasadas · {{future}} de pronóstico",
       "framesPastOnly": "{{past}} imágenes pasadas",
       "sourceStale": "Lista de imágenes obsoleta — la última actualización falló",
+      "standIn": "{{name}} · {{source}} no disponible",
+      "standInShort": "{{name}} (respaldo)",
+      "standInTitle": "{{source}} no está disponible: el mapa muestra {{name}} hasta que vuelva",
       "forecastChipShort": "Pron. {{off}}",
       "frameCountsShort": "{{past}} + {{future}} imágenes"
     },

@@ -282,14 +282,57 @@ traffic; high-volume or commercial use is to be arranged with the author, or sel
 is CC-BY-4.0 and must be credited. It sits behind Cloudflare and publishes no rate limit (no
 `x-ratelimit-*` header on a tile; `cache-control: max-age=300` on the newest frame).
 
-That is why the source is opt-in per device and RainViewer stays the default, and why nothing on
-the server depends on it. A kiosk on LibreWXR asks it, at rest, for one index every 10 minutes and
+That is why the source is opt-in per device and RainViewer stays the default, why nothing on
+the server depends on it, and why the map falls back to RainViewer while it is out (below). A kiosk on LibreWXR asks it, at rest, for one index every 10 minutes and
 the tiles of each new frame, twice (the recheck above); during playback, the frame window keeps at most five frames mounted
 (`ui/radarFrameStack.js`), and a refused tile is held 65 s before it is asked for again
 (`ui/radarTileCooldown.js`). Before putting a whole fleet behind one public IP on it, read the
 terms again; self-hosting is the alternative (Docker image for `linux/amd64` and `linux/arm64`;
 its sizing guide gives about 9-10 GB of RAM for all regions with one render worker and does not
 give a figure for Canada alone).
+
+### When the instance is out, the map draws RainViewer
+
+On 2026-12-27 the instance's rack was down for maintenance and every request answered 530 for
+hours. A map set to LibreWXR then kept its last frames under a warning chip, or drew no radar at
+all when the page had loaded during the outage. Since then the map draws RainViewer for as long as
+that lasts, says so, and goes back by itself. The setting is not changed: it still reads LibreWXR.
+
+**When.** The page reads LibreWXR's frame index every 10 minutes. The map stands in when:
+
+- that read fails twice in a row (no answer within 10 s, an error, or an answer without one
+  observed frame). The second read is a retry one minute after the first, so a single lost request
+  changes nothing;
+- or once, for a page that has not read that index since it loaded: it has no radar on screen;
+- or the index answers but its newest observed frame is more than 30 minutes older than
+  RainViewer's (frozen data). The two newest frames are compared with each other, never with the
+  clock.
+
+Only if RainViewer's own index was read at that refresh: with both out, nothing changes.
+
+**What you see.** RainViewer's frames, colours, legend and credit, and no forecast zone on the
+timeline. The timeline's source chip turns to its warn tone and reads "RainViewer · LibreWXR
+unavailable"; on a short screen (the 7" kiosk) it reads "RainViewer (fallback)". Settings → Radar
+source keeps LibreWXR selected and says, above the option's description, that the map shows
+RainViewer for now. Nothing else says it: with the timeline closed, the credit under the map
+("RainViewer") and the legend are the only signs.
+
+**Going back.** While it stands in, the page asks LibreWXR for its index every 10 minutes. The
+first answer that is fresh (its newest frame at most 20 minutes behind RainViewer's) brings the
+LibreWXR frames back. After a return, two failed reads in a row are needed again.
+
+**What it does not cover.** The index is the only signal. An instance whose index answers with
+fresh times while its tiles fail (errors, or empty images) is not detected: the refused tiles are
+held 65 s and asked for again, as before. And a page that changes source, in either direction,
+has no frame list for the moment it takes the other index to arrive.
+
+**How it was checked.** On the outage of 2026-12-27, in Chromium on a Mac: the switch to
+RainViewer at page load (1280×800 and 800×480) and the Settings note. To the page that outage was
+a network error, not a status: Cloudflare's 530 page carries no CORS header. The return, and the
+two failures with their retry (seen 60 s after the first, at the real cadence), by handing the
+page a copy of RainViewer's frame times in place of LibreWXR's index, then taking it away. Not
+checked: a real return of the instance, the 30-minute rule on a live index (tests only), Firefox,
+a Pi.
 
 ### Credits
 
@@ -313,13 +356,22 @@ other national services), and the full list with each agency's terms is on
   came from: after a switch between RainViewer and LibreWXR the map has no frame list until the
   new index arrives, so no layer asks one host for the other's frame paths, a refresh hold cannot
   span two sources, and the playhead goes back to "now" (the two lists have different lengths).
-- `RadarTimeline` (`sourceName`), `ControlButtons` (timeline and legend buttons for both frame
+- `client/src/ui/radarFallback.js` — the stand-in rule, with no I/O: when to stand in, when to go
+  back, when to retry. `WeatherMap/index.js` reads the two indexes and feeds it; the state is
+  published through `AppContext` (`radarFallback`) for the Settings note; a choice of source in
+  Settings clears it. The map derives one `drawnSource` (the setting, or RainViewer while the rule
+  stands in) and everything that draws frames follows it: the index followed, the tile layer, the
+  palette, the legend, the credit, the recheck. The change of source goes through the same gap as
+  a change of setting (no frame list until the other index arrives), so no layer, hold or recheck
+  ever spans two hosts.
+- `RadarTimeline` (`sourceName`, `standsInFor`), `ControlButtons` (timeline and legend buttons for both frame
   sources), `SettingsPanel` (the option and its helper), `ui/radarFrameStack.js` (the refresh hold
   applies to both frame sources).
 - `RadarTileLayer` (`revalidate`, `revalidateTiles`) and `ui/radarTileRevalidation.js` — the
   recheck of a just-published frame's tiles (above).
-- Tests: `test/radarSources.test.js`, `test/radarTileRevalidation.test.js`, plus the LibreWXR
-  credit in `test/mapAttribution.test.js`.
+- Tests: `test/radarSources.test.js`, `test/radarTileRevalidation.test.js`,
+  `test/radarFallback.test.js` (the rule, and where the map applies it), plus the LibreWXR credit
+  in `test/mapAttribution.test.js`.
 
 At page load the stored choice is applied a moment after the first render, so a kiosk on LibreWXR
 starts one RainViewer index request that it then ignores.

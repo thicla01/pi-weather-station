@@ -84,6 +84,15 @@ import {
   isFrameRadarSource,
   newestPastFrameMs,
 } from "~/ui/radarSources";
+import {
+  afterRadarIndexFailure,
+  afterRadarIndexRead,
+  isRadarFallbackActive,
+  radarFallbackFor,
+  radarFallbackRetryMs,
+  radarFallbackSourceFor,
+  sameRadarFallback,
+} from "~/ui/radarFallback";
 import { chipProductType } from "~/ui/alertLogic";
 import { alertDisplayTitle } from "~/ui/alertTitle";
 import { prefersReducedMotion } from "~/ui/systemPrefs";
@@ -1086,6 +1095,7 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
     setInnerDirectionVectors,
     setOuterDirectionVectors,
     setRadarFrameTs,
+    setRadarFallback,
     setDesktopRadarMaximized,
     setPiRadarMaximized,
     setHighlightedAlertId,
@@ -1174,6 +1184,7 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
     outerRisk,
     innerDirectionVectors,
     outerDirectionVectors,
+    radarFallback,
   } = useContext(RadarStateContext);
 
   // Clear the map-zone highlight when the alert it points at is no
@@ -1278,8 +1289,42 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
   // RainViewer and LibreWXR it is null until the new source's index has
   // arrived, so no layer ever asks one host for the other's frame paths,
   // the slots empty and a refresh hold can't span two sources.
-  const radarIndexSource = frameIndexSource(radarSource);
+  //
+  // The source the map DRAWS is not always the setting: while LibreWXR is
+  // out, RainViewer stands in for it (rule: ui/radarFallback.js; the
+  // reading that feeds it: the frame-index effect below). Whatever draws
+  // frames follows `drawnSource`, never the setting: the index the map
+  // follows, the layers, the legend's palette, the tile recheck and the
+  // timeline's source chip. A stand-in therefore goes through the SAME gap
+  // as a switch of the setting, in both directions.
+  //
+  // The stand-in is always the analyzer's source (RainViewer), the one
+  // index the page reads in every mode; test/radarFallback.test.js pins
+  // that the rule's table says the same. `drawnSource` is a ternary over
+  // two plain values on purpose, not a call into the rule: the React
+  // Compiler takes a call's result for a value that may be changed later,
+  // and with one here it could no longer keep the manual memoization of
+  // `radarHoldHandlers` (the build fails: "Existing memoization could not
+  // be preserved").
+  const radarFallbackActive = isRadarFallbackActive(radarFallback, radarSource);
+  const drawnSource = radarFallbackActive ? ANALYZER_RADAR_SOURCE : radarSource;
+  const radarIndexSource = frameIndexSource(drawnSource);
   const [radarFrameIndex, setRadarFrameIndex] = useState(null);
+  // For the frame-index effect and the return probe, whose callbacks run
+  // long after the render that created them: the stand-in state as last
+  // written (they are its only writers), and the time of RainViewer's
+  // newest observed frame, null while its index is not usable.
+  const radarFallbackRef = useRef(null);
+  const analyzerNewestMsRef = useRef(null);
+  // The map draws the setting's own source and that source has a stand-in:
+  // its reads feed the stand-in rule.
+  const radarWatched = !radarFallbackActive && radarFallbackSourceFor(radarSource) !== null;
+  const commitRadarFallback = useCallback((next) => {
+    const before = radarFallbackRef.current;
+    radarFallbackRef.current = next;
+    // Most reads change nothing: no context update then, so nothing re-renders.
+    if (!sameRadarFallback(before, next)) setRadarFallback(next);
+  }, [setRadarFallback]);
   const mapTimestamps = radarFrameIndex && radarFrameIndex.source === radarIndexSource
     ? radarFrameIndex.frames
     : null;
@@ -1370,49 +1415,88 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- initialization, runs once on mount
 
   // Frame index: loaded on mount, every 10 minutes, and again at once when
-  // the map starts following another frame source (RainViewer ↔ LibreWXR;
-  // ECCC mode follows RainViewer's, as it always did). A response of the
-  // source the map has left is dropped (`cancelled`).
+  // the map starts following another frame source (RainViewer ↔ LibreWXR,
+  // by the setting or by a stand-in; ECCC mode follows RainViewer's, as it
+  // always did). A response of the source the map has left is dropped
+  // (`cancelled`).
+  //
+  // While the map draws a source that has a stand-in (LibreWXR), each read
+  // also feeds the stand-in rule (ui/radarFallback.js): a read that gives
+  // nothing usable is retried once, a minute later, and a second one makes
+  // the map draw RainViewer. RainViewer's index is read at each refresh in
+  // that mode anyway, for the freshness signal; its result is awaited
+  // first, so the rule knows whether a stand-in is at hand and how far
+  // behind it the watched source's newest frame is. Both reads have a
+  // timeout, so one index that never answers cannot hold the other.
   useEffect(() => {
     let cancelled = false;
+    let retryTimer = null;
+    // What an earlier setting left behind counts for nothing: the user's
+    // choice clears the published state (saveRadarSource), this its copy.
+    if (radarFallbackRef.current !== null && radarFallbackRef.current.forSource !== radarSource) {
+      radarFallbackRef.current = null;
+    }
     // Surface the newest *actual* (past) frame of the ANALYZER's source so
     // NowcastLine can gate its radar-anchored calm copy on data freshness
     // (see NowcastLine RADAR_STALE_MS): that copy speaks for the server's
     // analysis, which reads RainViewer whatever the map shows. Forecast
     // (nowcast) frames are future and are NOT the freshness signal.
-    const publishFreshness = (frames) => {
-      if (frames.length > 0) setRadarFrameTs(newestPastFrameMs(frames));
+    const noteAnalyzerFrames = (frames) => {
+      const newestMs = newestPastFrameMs(frames);
+      analyzerNewestMsRef.current = newestMs;
+      if (frames.length > 0) setRadarFrameTs(newestMs);
     };
     const updateTimeStamps = () => {
-      getMapTimestamps(radarIndexSource)
-        .then((frames) => {
-          if (cancelled) return;
-          setRadarFrameIndex({ source: radarIndexSource, frames });
-          setTimestampsStale(false);
-          if (radarIndexSource === ANALYZER_RADAR_SOURCE) publishFreshness(frames);
-        })
-        .catch((err) => {
-          if (cancelled) return;
-          console.log("err", err);
-          // Keep the last good frame list on screen but flag it stale —
-          // the timeline's source chip flips to the warn tone. Leave the
-          // last-good radarFrameTs in place: the freshness gate will trip on
-          // its own once that timestamp ages past RADAR_STALE_MS.
-          setTimestampsStale(true);
-        });
       // The map follows another source than the analyzer's (LibreWXR):
-      // RainViewer's index is still read, for the freshness signal alone
-      // (one small JSON per refresh). A failure leaves the last value in
-      // place, and the gate trips on its own as above.
-      if (radarIndexSource !== ANALYZER_RADAR_SOURCE) {
-        getMapTimestamps(ANALYZER_RADAR_SOURCE)
-          .then((frames) => {
-            if (!cancelled) publishFreshness(frames);
-          })
-          .catch((err) => {
+      // RainViewer's index is still read (one small JSON per refresh). A
+      // failure leaves the last freshness value in place (the gate trips
+      // on its own once that timestamp ages past RADAR_STALE_MS) and
+      // means there is no stand-in at hand for this read.
+      const analyzerRead = radarIndexSource === ANALYZER_RADAR_SOURCE
+        ? null
+        : getMapTimestamps(ANALYZER_RADAR_SOURCE).then(
+          (frames) => {
+            if (!cancelled) noteAnalyzerFrames(frames);
+          },
+          (err) => {
             console.log("err", err);
-          });
-      }
+            if (!cancelled) analyzerNewestMsRef.current = null;
+          },
+        );
+      getMapTimestamps(radarIndexSource)
+        .then((frames) => ({ frames }), (err) => ({ err }))
+        .then((own) => (analyzerRead ? analyzerRead.then(() => own) : own))
+        .then(({ frames, err }) => {
+          if (cancelled) return;
+          const newestMs = frames ? newestPastFrameMs(frames) : null;
+          // A watched source's answer without one observed frame is a
+          // failed read; any other source keeps the list it sent, as before.
+          const usable = Boolean(frames) && (!radarWatched || newestMs != null);
+          if (usable) {
+            setRadarFrameIndex({ source: radarIndexSource, frames });
+            setTimestampsStale(false);
+            if (radarIndexSource === ANALYZER_RADAR_SOURCE) noteAnalyzerFrames(frames);
+          } else {
+            if (err) console.log("err", err);
+            // Keep the last good frame list on screen but flag it stale —
+            // the timeline's source chip flips to the warn tone. Leave the
+            // last-good radarFrameTs in place: the freshness gate will trip
+            // on its own once that timestamp ages past RADAR_STALE_MS.
+            setTimestampsStale(true);
+          }
+          if (!radarWatched) return;
+          const before = radarFallbackFor(radarFallbackRef.current, radarSource);
+          const standInNewestMs = analyzerNewestMsRef.current;
+          const next = usable
+            ? afterRadarIndexRead(before, { newestMs, standInNewestMs })
+            : afterRadarIndexFailure(before, { standInNewestMs });
+          commitRadarFallback(next);
+          const retryMs = radarFallbackRetryMs(next);
+          if (retryMs != null) {
+            clearTimeout(retryTimer);
+            retryTimer = setTimeout(updateTimeStamps, retryMs);
+          }
+        });
     };
 
     const mapTimestampsInterval = setInterval(
@@ -1423,8 +1507,36 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
     return () => {
       cancelled = true;
       clearInterval(mapTimestampsInterval);
+      clearTimeout(retryTimer);
     };
-  }, [radarIndexSource, MAP_TIMESTAMP_REFRESH_FREQUENCY, setRadarFrameTs]);
+  }, [radarIndexSource, radarSource, radarWatched, MAP_TIMESTAMP_REFRESH_FREQUENCY, setRadarFrameTs, commitRadarFallback]);
+
+  // Return probe. While RainViewer stands in, the effect above follows
+  // RainViewer's index; this reads the watched source's at the same rate.
+  // Its first read that is fresh ends the stand-in (the rule decides; a
+  // read that fails or still lags keeps it), and the effect above then
+  // asks that source for its list at once.
+  useEffect(() => {
+    if (!radarFallbackActive) return undefined;
+    let cancelled = false;
+    const probe = () => {
+      getMapTimestamps(radarSource)
+        .then((frames) => newestPastFrameMs(frames), () => null)
+        .then((newestMs) => {
+          if (cancelled) return;
+          const before = radarFallbackFor(radarFallbackRef.current, radarSource);
+          commitRadarFallback(afterRadarIndexRead(before, {
+            newestMs,
+            standInNewestMs: analyzerNewestMsRef.current,
+          }));
+        });
+    };
+    const probeInterval = setInterval(probe, MAP_TIMESTAMP_REFRESH_FREQUENCY);
+    return () => {
+      cancelled = true;
+      clearInterval(probeInterval);
+    };
+  }, [radarFallbackActive, radarSource, MAP_TIMESTAMP_REFRESH_FREQUENCY, commitRadarFallback]);
 
   const { latitude, longitude } = browserGeo || {};
 
@@ -1882,7 +1994,7 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
   // only turns on once the switch to MIN has settled. `withTimeline` is
   // never set there: each of the shell's overlays keeps one place
   // (styles.css).
-  const radarFrameSource = isFrameRadarSource(radarSource);
+  const radarFrameSource = isFrameRadarSource(drawnSource);
   const timelineAvailable = Boolean(mapTimestamps && mapTimestamps.length > 0)
     && radarFrameSource;
   const timelineShown = timelineAvailable
@@ -1955,7 +2067,7 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
   const radarHoldState = {
     targetPath: targetRadarPath,
     windowActive: radarWindowActive,
-    source: radarSource,
+    source: drawnSource,
     zoom: currentMapZoom,
   };
   const radarShownBefore = heldRadarPath ?? onlyMountedPath(radarSlots);
@@ -1982,7 +2094,7 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
       className={`${styles.mapWrapper} ${timelineShown && !shellActive ? styles.withTimeline : ""} ${legendShown ? styles.withLegend : ""}`}
       /* LibreWXR's tiles have their own colours: the legend's scale
        * takes its swatches from them (styles.css). */
-      data-radar-palette={radarSource === "librewxr" ? "librewxr" : undefined}
+      data-radar-palette={drawnSource === "librewxr" ? "librewxr" : undefined}
     >
       <MapContainer
         center={[latitude, longitude]}
@@ -2089,7 +2201,7 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
            * on Pi kiosk too. */
           updateWhenIdle={true}
         />
-        {radarSource === "eccc" ? (
+        {drawnSource === "eccc" ? (
           // Environment Canada radar (RADAR_1KM_RRAI = rain precipitation rate
           // at 1 km, NA composite). 6-min update cadence vs RainViewer's ~10
           // min, dedicated authority for the Canadian fleet. No time-dimension
@@ -2114,7 +2226,7 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
              * basemap keeps zooming up to z=18; only radar disappears. */
             maxZoom={12}
           />
-        ) : nextRadarSlots.map((path, slot) => (path ? (radarSource !== "librewxr" ? (
+        ) : nextRadarSlots.map((path, slot) => (path ? (drawnSource !== "librewxr" ? (
           /* One layer per slot (see `nextRadarSlots` above). The slot
            * key keeps each Leaflet layer alive across steps: a frame
            * keeps its slot while it stays in the window, a slot whose
@@ -2427,6 +2539,7 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
           compact={isSmallScreen || isNarrow}
           sourceStale={timestampsStale}
           sourceName={frameSourceLabel(radarIndexSource)}
+          standsInFor={radarFallbackActive ? frameSourceLabel(radarSource) : undefined}
           shellLive={scrubberLive}
           shellEngaged={scrubberEngaged}
           onShellEngage={scrubberEngage}
@@ -2456,6 +2569,11 @@ WeatherMap.propTypes = {
 };
 
 
+// A frame index is one small JSON: past this, the read has failed. Without
+// a limit, an index that never answers would also hold back the stand-in
+// rule, which waits for RainViewer's read (see the frame-index effect).
+const FRAME_INDEX_TIMEOUT_MS = 10_000;
+
 /**
  * Fetches a frame source's index (ui/radarSources.js) and returns its past
  * + nowcast frames as a single time-ordered array, each frame tagged
@@ -2471,7 +2589,7 @@ WeatherMap.propTypes = {
  * @returns {Promise<Array<{time: number, path: string, kind: "past"|"nowcast"}>>} Combined past + nowcast frames in time order.
  */
 function getMapTimestamps(source) {
-  return axios.get(frameIndexUrl(source)).then((res) => framesFromIndex(res.data));
+  return axios.get(frameIndexUrl(source), { timeout: FRAME_INDEX_TIMEOUT_MS }).then((res) => framesFromIndex(res.data));
 }
 
 export default WeatherMap;

@@ -4,7 +4,7 @@
      Regenerate with: node tools/gen-localization-glossary.js
      Validation marks (☑) in the first column are carried forward while a row's wording is unchanged. -->
 
-**Generated** by `tools/gen-localization-glossary.js` on 2026-12-22. Re-run it after
+**Generated** by `tools/gen-localization-glossary.js` on 2026-12-27. Re-run it after
 touching a locale file or an inline `lbl()` string — every row below is derived, so a
 hand edit will be overwritten. The one exception is the **Validé** column: it is human
 review state, and the generator carries each `☑` forward only while the row still shows
@@ -20,8 +20,8 @@ Replace `☐` with `☑` when a native speaker has confirmed the FR and ES wordi
 
 | Source | Rows | Notes |
 |---|---|---|
-| `client/src/i18n/locales/{en,fr,es}.json` | 413 translated + 21 identical | Every kiosk-visible surface. 434 leaf keys total. |
-| `client/src/components/ambient/SettingsPanel/index.js` | 117 (+5 non-literal, not listed) | Settings overlay — the user-facing configuration surface. |
+| `client/src/i18n/locales/{en,fr,es}.json` | 416 translated + 21 identical | Every kiosk-visible surface. 437 leaf keys total. |
+| `client/src/components/ambient/SettingsPanel/index.js` | 118 (+5 non-literal, not listed) | Settings overlay — the user-facing configuration surface. |
 | `client/src/components/ambient/DebugPanel/index.js` | 81 | Debug overlay — localhost-only, reached from a desktop browser or an SSH tunnel. |
 
 Inline `lbl(lang, en, fr, es)` is a **codified exception** (see CLAUDE.md), permitted in
@@ -470,6 +470,9 @@ reported here as a gap table, so an empty check means the three files are aligne
 | ☐ | Scrub through radar frames | Parcourir les images radar | Recorrer los fotogramas del radar | `radar.timeline.scrubberAria` |
 | ☐ | Radar frame list is stale — the last refresh failed | Liste des trames périmée — le dernier rafraîchissement a échoué | Lista de imágenes obsoleta — la última actualización falló | `radar.timeline.sourceStale` |
 | ☐ | Cycle radar animation speed | Changer la vitesse de l'animation radar | Cambiar la velocidad de la animación del radar | `radar.timeline.speedAria` |
+| ☐ | {{name}} · {{source}} unavailable | {{name}} · {{source}} indisponible | {{name}} · {{source}} no disponible | `radar.timeline.standIn` |
+| ☐ | {{name}} (fallback) | {{name}} (repli) | {{name}} (respaldo) | `radar.timeline.standInShort` |
+| ☐ | {{source}} is not available: the map shows {{name}} until it is back | {{source}} est indisponible : la carte affiche {{name}} en attendant son retour | {{source}} no está disponible: el mapa muestra {{name}} hasta que vuelva | `radar.timeline.standInTitle` |
 | ☐ | Previous frame | Image précédente | Fotograma anterior | `radar.timeline.stepBackAria` |
 | ☐ | Next frame | Image suivante | Fotograma siguiente | `radar.timeline.stepForwardAria` |
 | ☐ | Zoom in | Zoom avant | Acercar | `radar.zoomIn` |
@@ -584,123 +587,124 @@ Settings overlay — the user-facing configuration surface. Source: `client/src/
 
 | Validé | EN | FR | ES | Ligne |
 |--------|----|----|-----|-------|
-| ☐ | Local | Préf. | Local | `:75` |
-| ☐ | Advanced | Avancé | Avanzado | `:77` |
-| ☐ | Settings sections | Sections des paramètres | Secciones de ajustes | `:191` |
-| ☐ | Close settings and return to the map | Fermer les paramètres et revenir à la carte | Cerrar los ajustes y volver al mapa | `:223` |
-| ☐ | Close | Fermer | Cerrar | `:229` |
-| ☐ | Local preferences | Préférences locales | Preferencias locales | `:313` |
-| ☐ | Stored in the browser. No restart required. | Stockées dans le navigateur. Pas de redémarrage requis. | Almacenadas en el navegador. Sin reinicio. | `:314` |
-| ☐ | Language | Langue | Idioma | `:322` |
-| ☐ | Clock | Horloge | Reloj | `:346` |
-| ☐ | Units | Unités | Unidades | `:352` |
-| ☐ | Metric | Métrique | Métrico | `:361` |
-| ☐ | Imperial | Impérial | Imperial | `:362` |
-| ☐ | Speed | Vent | Viento | `:388` |
-| ☐ | Length | Précip. | Precip. | `:394` |
-| ☐ | Pressure | Pression | Presión | `:410` |
-| ☐ | Hide mouse pointer | Masquer le pointeur de la souris | Ocultar puntero del ratón | `:419` |
-| ☐ | Show advisory alerts | Afficher les avis | Mostrar avisos | `:437` |
-| ☐ | Also surface advisory-level alerts (Flood / Heat / Wind Advisory). Off by default. | Affiche aussi les alertes de niveau « avis » (avis de crue, de chaleur, de vent). Désactivé par défaut. | Muestra también las alertas de nivel « aviso » (aviso de inundación, calor, viento). Desactivado por defecto. | `:438` |
-| ☐ | Show test alerts | Afficher les alertes de test | Mostrar alertas de prueba | `:459` |
-| ☐ | Reveal NWS test/exercise alerts (non-Actual status) on this device. Maintainer / R&D — hidden by default, never sent to remote viewers. | Affiche les alertes de test/exercice NWS (statut non « Actual ») sur cet appareil. Mainteneur / R&D — masquées par défaut, jamais envoyées aux clients distants. | Muestra las alertas de prueba/ejercicio de NWS (estado no « Actual ») en este dispositivo. Mantenedor / I+D — ocultas por defecto, nunca enviadas a clientes remotos. | `:460` |
-| ☐ | Show alert radius ring | Afficher l'anneau du rayon d'alerte | Mostrar el anillo del radio de alerta | `:478` |
-| ☐ | Draws the dashed circle at the alert radius. Turn off to keep only the alert polygons. On by default. | Trace le cercle pointillé au rayon d'alerte. Désactiver pour ne garder que les polygones d'alerte. Activé par défaut. | Dibuja el círculo punteado en el radio de alerta. Desactívalo para conservar solo los polígonos de alerta. Activado por defecto. | `:479` |
-| ☐ | Auto-select forecast tab | Sélection auto de l'onglet | Selección automática de pestaña | `:496` |
-| ☐ | Switches Temp/Wind/Precip when the weather turns. Off by default. | Bascule Temp/Vent/Précip selon la météo. Désactivé par défaut. | Cambia Temp/Viento/Precip. según el tiempo. Desactivado por defecto. | `:497` |
-| ☐ | Trust this Pi on this device | Faire confiance à ce Pi sur cet appareil | Confiar en este Pi en este dispositivo | `:544` |
-| ☐ | Installs the Pi's certificate as a trusted profile. Fixes the home-screen icon on iOS and dismisses the security warning. See the guide for per-platform steps. | Installe le certificat du Pi comme profil de confiance. Corrige l'icône d'écran d'accueil sur iOS et fait disparaître l'avertissement de sécurité. Voir le guide pour les étapes par plateforme. | Instala el certificado del Pi como perfil de confianza. Corrige el icono de la pantalla de inicio en iOS y elimina la advertencia de seguridad. Vea la guía para los pasos por plataforma. | `:550` |
-| ☐ | Download cert | Télécharger le cert | Descargar cert | `:557` |
-| ☐ | Read the guide | Lire le guide | Leer la guía | `:566` |
-| ☐ | QR code: certificate install guide | Code QR : guide d'installation du certificat | Código QR: guía de instalación del certificado | `:574` |
-| ☐ | Scan to read the guide | Scannez pour consulter le guide | Escanee para leer la guía | `:580` |
-| ☐ | Map tiles + styles | Tuiles de carte + styles | Teselas y estilos de mapa | `:745` |
-| ☐ | Hourly + daily forecast | Prévisions horaires + 5 jours | Pronóstico horario + 5 días | `:747` |
-| ☐ | Reverse geocoding · place name | Géocodage inverse · nom de lieu | Geocodificación inversa · nombre del lugar | `:749` |
-| ☐ | AI weather summary (Claude Haiku) | Résumé météo IA (Claude Haiku) | Resumen meteorológico IA (Claude Haiku) | `:751` |
-| ☐ | US air-quality index (AQI) | Indice qualité d'air US (AQI) | Índice de calidad del aire EE.UU. (AQI) | `:753` |
-| ☐ | Global air-quality fallback | Repli qualité d'air mondial | Calidad del aire global (respaldo) | `:755` |
-| ☐ | Configuration & API keys | Configuration & clés API | Configuración y claves API | `:762` |
-| ☐ | Server-side settings.json. Local writes only. | settings.json côté serveur. Écriture locale uniquement. | settings.json del servidor. Escritura local únicamente. | `:763` |
-| ☐ | READ-ONLY | LECTURE SEULE | SOLO LECTURA | `:770` |
-| ☐ | EDITABLE | MODIFIABLE | EDITABLE | `:771` |
-| ☐ | API keys | Clés API | Claves API | `:779` |
-| ☐ | Location & hardware | Localisation & matériel | Ubicación y hardware | `:790` |
-| ☐ | Latitude | Latitude | Latitud | `:801` |
-| ☐ | Latitude | Latitude | Latitud | `:809` |
-| ☐ | Override | Manuel | Manual | `:810` |
-| ☐ | Auto | Auto | Auto | `:817` |
-| ☐ | Empty = automatic geolocation. « Auto » clears the field to fall back to detection. Never sent to an external service. | Vide = géolocalisation automatique. « Auto » efface le champ pour revenir à la détection. Jamais transmis à un service externe. | Vacío = geolocalización automática. « Auto » borra el campo para volver a la detección. Nunca se envía a un servicio externo. | `:818` |
-| ☐ | Override | Manuel | Manual | `:835` |
-| ☐ | Auto | Auto | Auto | `:842` |
-| ☐ | Empty = automatic geolocation. | Vide = géolocalisation automatique. | Vacío = geolocalización automática. | `:843` |
-| ☐ | Radar source | Source radar | Fuente radar | `:855` |
-| ☐ | Open-source radar (librewxr.net) with a 60-min forecast on the timeline. Data: NOAA, Environment Canada, EUMETNET, ECMWF and other national services. Radar alerts still use RainViewer. | Radar libre (librewxr.net) avec une prévision de 60 min sur la chronologie. Données : NOAA, Environnement Canada, EUMETNET, ECMWF et d'autres services nationaux. Les alertes radar utilisent toujours RainViewer. | Radar de código abierto (librewxr.net) con un pronóstico de 60 min en la línea de tiempo. Datos: NOAA, Environment Canada, EUMETNET, ECMWF y otros servicios nacionales. Las alertas de radar siguen usando RainViewer. | `:860` |
-| ☐ | Brightness | Luminosité | Brillo | `:867` |
-| ☐ | Display scale | Échelle d'affichage | Escala de pantalla | `:879` |
-| ☐ | Auto | Auto | Auto | `:883` |
-| ☐ | Settable only from the kiosk. | Réglable seulement depuis le kiosque. | Solo ajustable desde el quiosco. | `:894` |
-| ☐ | Saving… | Enregistrement… | Guardando… | `:919` |
-| ☐ | ✓ Saved | ✓ Enregistré | ✓ Guardado | `:921` |
-| ☐ | Save changes | Enregistrer | Guardar cambios | `:922` |
-| ☐ | Advanced | Avancé | Avanzado | `:1021` |
-| ☐ | Display · AI · sleep | Affichage · IA · veille | Pantalla · IA · suspensión | `:1022` |
-| ☐ | Display | Affichage | Pantalla | `:1027` |
-| ☐ | Map · light | Carte · clair | Mapa · claro | `:1031` |
-| ☐ | Map · dark | Carte · sombre | Mapa · oscuro | `:1042` |
-| ☐ | Radar opacity · light | Opacité radar · clair | Opacidad radar · claro | `:1052` |
-| ☐ | Radar opacity · dark | Opacité radar · sombre | Opacidad radar · oscuro | `:1062` |
-| ☐ | Nearby alerts | Alertes à proximité | Alertas cercanas | `:1075` |
-| ☐ | Alert radius | Rayon d'alerte | Radio de alerta | `:1081` |
-| ☐ | AI · radar analysis | IA · analyse radar | IA · análisis radar | `:1093` |
-| ☐ | Radar analysis enabled | Analyse radar activée | Análisis radar activado | `:1103` |
-| ☐ | Analysis rings + AI radar summary | Cercles d'analyse + résumé IA radar | Anillos de análisis + resumen IA radar | `:1107` |
-| ☐ | Adds the outer ring | Ajoute l'anneau extérieur | Añade el anillo exterior | `:1123` |
-| ☐ | Sampling points | Points d'échantillonnage | Puntos de muestreo | `:1126` |
-| ☐ | Show points read by the sampler | Affiche les points lus par le détecteur | Muestra los puntos leídos por el muestreador | `:1130` |
-| ☐ | AI call savings when skies are calm | Économie d'appels IA quand le ciel est calme | Ahorro de llamadas IA cuando el cielo está despejado | `:1140` |
-| ☐ | Pauses the AI radar analysis when no precipitation is nearby. | Suspend l'analyse radar par IA en l'absence de précipitations. | Pausa el análisis de radar por IA cuando no hay precipitación cerca. | `:1147` |
-| ☐ | Pollen badge | Badge pollen | Insignia de polen | `:1153` |
-| ☐ | Show pollen in the metrics grid (Europe + most metros) | Affiche le pollen dans la grille (Europe + grandes villes) | Mostrar polen en la cuadrícula (Europa + grandes ciudades) | `:1161` |
-| ☐ | Sleep | Veille | Suspensión | `:1170` |
-| ☐ | Enable sleep | Activer la veille | Activar suspensión | `:1188` |
-| ☐ | Red text at night | Texte rouge nuit | Texto rojo de noche | `:1194` |
-| ☐ | Soft sleep · delay | Veille douce · délai | Suspensión suave · retraso | `:1202` |
-| ☐ | Soft sleep · brightness | Veille douce · lum. | Suspensión suave · brillo | `:1211` |
-| ☐ | Soft sleep · brightness | Veille douce · lum. | Suspensión suave · brillo | `:1221` |
-| ☐ | Deep sleep · enabled | Veille profonde · activée | Suspensión profunda · activada | `:1232` |
-| ☐ | Deep sleep · +delay | Veille profonde · +délai | Suspensión profunda · +retraso | `:1244` |
-| ☐ | Sense HAT | Sense HAT | Sense HAT | `:1262` |
-| ☐ | Display | Affichage | Pantalla | `:1266` |
-| ☐ | Weather | Météo | Tiempo | `:1268` |
-| ☐ | Clock | Horloge | Reloj | `:1269` |
-| ☐ | Radar | Radar | Radar | `:1270` |
-| ☐ | Auto | Auto | Auto | `:1271` |
-| ☐ | Clock brightness | Luminosité horloge | Brillo del reloj | `:1284` |
-| ☐ | Radar brightness | Luminosité radar | Brillo radar | `:1303` |
-| ☐ | Diagnostic | Diagnostic | Diagnóstico | `:1317` |
-| ☐ | Debug panel | Panneau Débogage | Panel depuración | `:1321` |
-| ☐ | (set via DEBUG=true on the service) | (défini par DEBUG=true au service) | (definido por DEBUG=true en el servicio) | `:1324` |
-| ☐ | disabled | désactivée | desactivada | `:1431` |
-| ☐ | On | Allumé | Encendido | `:1441` |
-| ☐ | Soft sleep | Veille douce | Suspensión suave | `:1445` |
-| ☐ | Deep sleep | Veille profonde | Suspensión profunda | `:1449` |
-| ☐ | Tap again — screen blacks ~15 s | Encore — écran noir ~15 s | Otra vez — pantalla negra ~15 s | `:1602` |
-| ☐ | Relaunch kiosk to apply | Relancer le kiosque pour appliquer | Reiniciar el quiosco para aplicar | `:1603` |
-| ☐ | Starting map zoom | Zoom de départ de la carte | Zoom inicial del mapa | `:1649` |
-| ☐ | Default: | Par défaut : | Predeterminado: | `:1653` |
-| ☐ | Saved: | Enregistré : | Guardado: | `:1654` |
-| ☐ | Zoom the map to the level you want, then save it here. The map will open at that zoom on this device, from the next load. Levels 4 to 12 (the radar is not drawn above 12). | Zoomez la carte au niveau voulu, puis enregistrez-le ici. La carte s'ouvrira à ce zoom sur cet appareil, dès le prochain chargement. Niveaux 4 à 12 (le radar n'est pas dessiné au-delà de 12). | Ajuste el zoom del mapa al nivel deseado y guárdelo aquí. El mapa se abrirá con ese zoom en este dispositivo, a partir de la próxima carga. Niveles 4 a 12 (el radar no se dibuja por encima de 12). | `:1660` |
-| ☐ | Use current zoom | Utiliser le zoom actuel | Usar el zoom actual | `:1672` |
-| ☐ | Back to default | Revenir au défaut | Volver al predeterminado | `:1681` |
-| ☐ | Applied live · stored on this device | Appliqué en direct · stocké sur cet appareil | Aplicado en vivo · guardado en este dispositivo | `:1741` |
-| ☐ | Keys & coordinates saved together via Save | Clés et coordonnées enregistrées ensemble via Enregistrer | Claves y coordenadas guardadas juntas con Guardar | `:1745` |
-| ☐ | Each setting saved to settings.json on change | Chaque réglage enregistré dans settings.json au changement | Cada ajuste se guarda en settings.json al cambiar | `:1749` |
-| ☐ | Remote connection detected. To change these settings, open an SSH tunnel from your local machine and reload the app from https://localhost:8443. | Connexion distante détectée. Pour modifier ces paramètres, ouvrez un tunnel SSH depuis votre poste local et rechargez l'application depuis https://localhost:8443. | Conexión remota detectada. Para modificar estos ajustes, abra un túnel SSH desde su equipo local y recargue la app desde https://localhost:8443. | `:1783` |
-| ☐ | Copy command | Copier la commande | Copiar comando | `:1794` |
-| ☐ | Copy command | Copier la commande | Copiar comando | `:1795` |
-| ☐ | Copied! | Copié ! | ¡Copiado! | `:1798` |
-| ☐ | Copy | Copier | Copiar | `:1799` |
+| ☐ | Local | Préf. | Local | `:76` |
+| ☐ | Advanced | Avancé | Avanzado | `:78` |
+| ☐ | Settings sections | Sections des paramètres | Secciones de ajustes | `:192` |
+| ☐ | Close settings and return to the map | Fermer les paramètres et revenir à la carte | Cerrar los ajustes y volver al mapa | `:224` |
+| ☐ | Close | Fermer | Cerrar | `:230` |
+| ☐ | Local preferences | Préférences locales | Preferencias locales | `:314` |
+| ☐ | Stored in the browser. No restart required. | Stockées dans le navigateur. Pas de redémarrage requis. | Almacenadas en el navegador. Sin reinicio. | `:315` |
+| ☐ | Language | Langue | Idioma | `:323` |
+| ☐ | Clock | Horloge | Reloj | `:347` |
+| ☐ | Units | Unités | Unidades | `:353` |
+| ☐ | Metric | Métrique | Métrico | `:362` |
+| ☐ | Imperial | Impérial | Imperial | `:363` |
+| ☐ | Speed | Vent | Viento | `:389` |
+| ☐ | Length | Précip. | Precip. | `:395` |
+| ☐ | Pressure | Pression | Presión | `:411` |
+| ☐ | Hide mouse pointer | Masquer le pointeur de la souris | Ocultar puntero del ratón | `:420` |
+| ☐ | Show advisory alerts | Afficher les avis | Mostrar avisos | `:438` |
+| ☐ | Also surface advisory-level alerts (Flood / Heat / Wind Advisory). Off by default. | Affiche aussi les alertes de niveau « avis » (avis de crue, de chaleur, de vent). Désactivé par défaut. | Muestra también las alertas de nivel « aviso » (aviso de inundación, calor, viento). Desactivado por defecto. | `:439` |
+| ☐ | Show test alerts | Afficher les alertes de test | Mostrar alertas de prueba | `:460` |
+| ☐ | Reveal NWS test/exercise alerts (non-Actual status) on this device. Maintainer / R&D — hidden by default, never sent to remote viewers. | Affiche les alertes de test/exercice NWS (statut non « Actual ») sur cet appareil. Mainteneur / R&D — masquées par défaut, jamais envoyées aux clients distants. | Muestra las alertas de prueba/ejercicio de NWS (estado no « Actual ») en este dispositivo. Mantenedor / I+D — ocultas por defecto, nunca enviadas a clientes remotos. | `:461` |
+| ☐ | Show alert radius ring | Afficher l'anneau du rayon d'alerte | Mostrar el anillo del radio de alerta | `:479` |
+| ☐ | Draws the dashed circle at the alert radius. Turn off to keep only the alert polygons. On by default. | Trace le cercle pointillé au rayon d'alerte. Désactiver pour ne garder que les polygones d'alerte. Activé par défaut. | Dibuja el círculo punteado en el radio de alerta. Desactívalo para conservar solo los polígonos de alerta. Activado por defecto. | `:480` |
+| ☐ | Auto-select forecast tab | Sélection auto de l'onglet | Selección automática de pestaña | `:497` |
+| ☐ | Switches Temp/Wind/Precip when the weather turns. Off by default. | Bascule Temp/Vent/Précip selon la météo. Désactivé par défaut. | Cambia Temp/Viento/Precip. según el tiempo. Desactivado por defecto. | `:498` |
+| ☐ | Trust this Pi on this device | Faire confiance à ce Pi sur cet appareil | Confiar en este Pi en este dispositivo | `:545` |
+| ☐ | Installs the Pi's certificate as a trusted profile. Fixes the home-screen icon on iOS and dismisses the security warning. See the guide for per-platform steps. | Installe le certificat du Pi comme profil de confiance. Corrige l'icône d'écran d'accueil sur iOS et fait disparaître l'avertissement de sécurité. Voir le guide pour les étapes par plateforme. | Instala el certificado del Pi como perfil de confianza. Corrige el icono de la pantalla de inicio en iOS y elimina la advertencia de seguridad. Vea la guía para los pasos por plataforma. | `:551` |
+| ☐ | Download cert | Télécharger le cert | Descargar cert | `:558` |
+| ☐ | Read the guide | Lire le guide | Leer la guía | `:567` |
+| ☐ | QR code: certificate install guide | Code QR : guide d'installation du certificat | Código QR: guía de instalación del certificado | `:575` |
+| ☐ | Scan to read the guide | Scannez pour consulter le guide | Escanee para leer la guía | `:581` |
+| ☐ | LibreWXR is unavailable: the map shows RainViewer for now and will go back to LibreWXR by itself. | LibreWXR est indisponible : la carte affiche RainViewer pour l'instant et reviendra d'elle-même à LibreWXR. | LibreWXR no está disponible: el mapa muestra RainViewer por ahora y volverá solo a LibreWXR. | `:635` |
+| ☐ | Map tiles + styles | Tuiles de carte + styles | Teselas y estilos de mapa | `:756` |
+| ☐ | Hourly + daily forecast | Prévisions horaires + 5 jours | Pronóstico horario + 5 días | `:758` |
+| ☐ | Reverse geocoding · place name | Géocodage inverse · nom de lieu | Geocodificación inversa · nombre del lugar | `:760` |
+| ☐ | AI weather summary (Claude Haiku) | Résumé météo IA (Claude Haiku) | Resumen meteorológico IA (Claude Haiku) | `:762` |
+| ☐ | US air-quality index (AQI) | Indice qualité d'air US (AQI) | Índice de calidad del aire EE.UU. (AQI) | `:764` |
+| ☐ | Global air-quality fallback | Repli qualité d'air mondial | Calidad del aire global (respaldo) | `:766` |
+| ☐ | Configuration & API keys | Configuration & clés API | Configuración y claves API | `:773` |
+| ☐ | Server-side settings.json. Local writes only. | settings.json côté serveur. Écriture locale uniquement. | settings.json del servidor. Escritura local únicamente. | `:774` |
+| ☐ | READ-ONLY | LECTURE SEULE | SOLO LECTURA | `:781` |
+| ☐ | EDITABLE | MODIFIABLE | EDITABLE | `:782` |
+| ☐ | API keys | Clés API | Claves API | `:790` |
+| ☐ | Location & hardware | Localisation & matériel | Ubicación y hardware | `:801` |
+| ☐ | Latitude | Latitude | Latitud | `:812` |
+| ☐ | Latitude | Latitude | Latitud | `:820` |
+| ☐ | Override | Manuel | Manual | `:821` |
+| ☐ | Auto | Auto | Auto | `:828` |
+| ☐ | Empty = automatic geolocation. « Auto » clears the field to fall back to detection. Never sent to an external service. | Vide = géolocalisation automatique. « Auto » efface le champ pour revenir à la détection. Jamais transmis à un service externe. | Vacío = geolocalización automática. « Auto » borra el campo para volver a la detección. Nunca se envía a un servicio externo. | `:829` |
+| ☐ | Override | Manuel | Manual | `:846` |
+| ☐ | Auto | Auto | Auto | `:853` |
+| ☐ | Empty = automatic geolocation. | Vide = géolocalisation automatique. | Vacío = geolocalización automática. | `:854` |
+| ☐ | Radar source | Source radar | Fuente radar | `:866` |
+| ☐ | Open-source radar (librewxr.net) with a 60-min forecast on the timeline. Data: NOAA, Environment Canada, EUMETNET, ECMWF and other national services. Radar alerts still use RainViewer. | Radar libre (librewxr.net) avec une prévision de 60 min sur la chronologie. Données : NOAA, Environnement Canada, EUMETNET, ECMWF et d'autres services nationaux. Les alertes radar utilisent toujours RainViewer. | Radar de código abierto (librewxr.net) con un pronóstico de 60 min en la línea de tiempo. Datos: NOAA, Environment Canada, EUMETNET, ECMWF y otros servicios nacionales. Las alertas de radar siguen usando RainViewer. | `:871` |
+| ☐ | Brightness | Luminosité | Brillo | `:878` |
+| ☐ | Display scale | Échelle d'affichage | Escala de pantalla | `:890` |
+| ☐ | Auto | Auto | Auto | `:894` |
+| ☐ | Settable only from the kiosk. | Réglable seulement depuis le kiosque. | Solo ajustable desde el quiosco. | `:905` |
+| ☐ | Saving… | Enregistrement… | Guardando… | `:930` |
+| ☐ | ✓ Saved | ✓ Enregistré | ✓ Guardado | `:932` |
+| ☐ | Save changes | Enregistrer | Guardar cambios | `:933` |
+| ☐ | Advanced | Avancé | Avanzado | `:1032` |
+| ☐ | Display · AI · sleep | Affichage · IA · veille | Pantalla · IA · suspensión | `:1033` |
+| ☐ | Display | Affichage | Pantalla | `:1038` |
+| ☐ | Map · light | Carte · clair | Mapa · claro | `:1042` |
+| ☐ | Map · dark | Carte · sombre | Mapa · oscuro | `:1053` |
+| ☐ | Radar opacity · light | Opacité radar · clair | Opacidad radar · claro | `:1063` |
+| ☐ | Radar opacity · dark | Opacité radar · sombre | Opacidad radar · oscuro | `:1073` |
+| ☐ | Nearby alerts | Alertes à proximité | Alertas cercanas | `:1086` |
+| ☐ | Alert radius | Rayon d'alerte | Radio de alerta | `:1092` |
+| ☐ | AI · radar analysis | IA · analyse radar | IA · análisis radar | `:1104` |
+| ☐ | Radar analysis enabled | Analyse radar activée | Análisis radar activado | `:1114` |
+| ☐ | Analysis rings + AI radar summary | Cercles d'analyse + résumé IA radar | Anillos de análisis + resumen IA radar | `:1118` |
+| ☐ | Adds the outer ring | Ajoute l'anneau extérieur | Añade el anillo exterior | `:1134` |
+| ☐ | Sampling points | Points d'échantillonnage | Puntos de muestreo | `:1137` |
+| ☐ | Show points read by the sampler | Affiche les points lus par le détecteur | Muestra los puntos leídos por el muestreador | `:1141` |
+| ☐ | AI call savings when skies are calm | Économie d'appels IA quand le ciel est calme | Ahorro de llamadas IA cuando el cielo está despejado | `:1151` |
+| ☐ | Pauses the AI radar analysis when no precipitation is nearby. | Suspend l'analyse radar par IA en l'absence de précipitations. | Pausa el análisis de radar por IA cuando no hay precipitación cerca. | `:1158` |
+| ☐ | Pollen badge | Badge pollen | Insignia de polen | `:1164` |
+| ☐ | Show pollen in the metrics grid (Europe + most metros) | Affiche le pollen dans la grille (Europe + grandes villes) | Mostrar polen en la cuadrícula (Europa + grandes ciudades) | `:1172` |
+| ☐ | Sleep | Veille | Suspensión | `:1181` |
+| ☐ | Enable sleep | Activer la veille | Activar suspensión | `:1199` |
+| ☐ | Red text at night | Texte rouge nuit | Texto rojo de noche | `:1205` |
+| ☐ | Soft sleep · delay | Veille douce · délai | Suspensión suave · retraso | `:1213` |
+| ☐ | Soft sleep · brightness | Veille douce · lum. | Suspensión suave · brillo | `:1222` |
+| ☐ | Soft sleep · brightness | Veille douce · lum. | Suspensión suave · brillo | `:1232` |
+| ☐ | Deep sleep · enabled | Veille profonde · activée | Suspensión profunda · activada | `:1243` |
+| ☐ | Deep sleep · +delay | Veille profonde · +délai | Suspensión profunda · +retraso | `:1255` |
+| ☐ | Sense HAT | Sense HAT | Sense HAT | `:1273` |
+| ☐ | Display | Affichage | Pantalla | `:1277` |
+| ☐ | Weather | Météo | Tiempo | `:1279` |
+| ☐ | Clock | Horloge | Reloj | `:1280` |
+| ☐ | Radar | Radar | Radar | `:1281` |
+| ☐ | Auto | Auto | Auto | `:1282` |
+| ☐ | Clock brightness | Luminosité horloge | Brillo del reloj | `:1295` |
+| ☐ | Radar brightness | Luminosité radar | Brillo radar | `:1314` |
+| ☐ | Diagnostic | Diagnostic | Diagnóstico | `:1328` |
+| ☐ | Debug panel | Panneau Débogage | Panel depuración | `:1332` |
+| ☐ | (set via DEBUG=true on the service) | (défini par DEBUG=true au service) | (definido por DEBUG=true en el servicio) | `:1335` |
+| ☐ | disabled | désactivée | desactivada | `:1442` |
+| ☐ | On | Allumé | Encendido | `:1452` |
+| ☐ | Soft sleep | Veille douce | Suspensión suave | `:1456` |
+| ☐ | Deep sleep | Veille profonde | Suspensión profunda | `:1460` |
+| ☐ | Tap again — screen blacks ~15 s | Encore — écran noir ~15 s | Otra vez — pantalla negra ~15 s | `:1613` |
+| ☐ | Relaunch kiosk to apply | Relancer le kiosque pour appliquer | Reiniciar el quiosco para aplicar | `:1614` |
+| ☐ | Starting map zoom | Zoom de départ de la carte | Zoom inicial del mapa | `:1660` |
+| ☐ | Default: | Par défaut : | Predeterminado: | `:1664` |
+| ☐ | Saved: | Enregistré : | Guardado: | `:1665` |
+| ☐ | Zoom the map to the level you want, then save it here. The map will open at that zoom on this device, from the next load. Levels 4 to 12 (the radar is not drawn above 12). | Zoomez la carte au niveau voulu, puis enregistrez-le ici. La carte s'ouvrira à ce zoom sur cet appareil, dès le prochain chargement. Niveaux 4 à 12 (le radar n'est pas dessiné au-delà de 12). | Ajuste el zoom del mapa al nivel deseado y guárdelo aquí. El mapa se abrirá con ese zoom en este dispositivo, a partir de la próxima carga. Niveles 4 a 12 (el radar no se dibuja por encima de 12). | `:1671` |
+| ☐ | Use current zoom | Utiliser le zoom actuel | Usar el zoom actual | `:1683` |
+| ☐ | Back to default | Revenir au défaut | Volver al predeterminado | `:1692` |
+| ☐ | Applied live · stored on this device | Appliqué en direct · stocké sur cet appareil | Aplicado en vivo · guardado en este dispositivo | `:1752` |
+| ☐ | Keys & coordinates saved together via Save | Clés et coordonnées enregistrées ensemble via Enregistrer | Claves y coordenadas guardadas juntas con Guardar | `:1756` |
+| ☐ | Each setting saved to settings.json on change | Chaque réglage enregistré dans settings.json au changement | Cada ajuste se guarda en settings.json al cambiar | `:1760` |
+| ☐ | Remote connection detected. To change these settings, open an SSH tunnel from your local machine and reload the app from https://localhost:8443. | Connexion distante détectée. Pour modifier ces paramètres, ouvrez un tunnel SSH depuis votre poste local et rechargez l'application depuis https://localhost:8443. | Conexión remota detectada. Para modificar estos ajustes, abra un túnel SSH desde su equipo local y recargue la app desde https://localhost:8443. | `:1794` |
+| ☐ | Copy command | Copier la commande | Copiar comando | `:1805` |
+| ☐ | Copy command | Copier la commande | Copiar comando | `:1806` |
+| ☐ | Copied! | Copié ! | ¡Copiado! | `:1809` |
+| ☐ | Copy | Copier | Copiar | `:1810` |
 
 ## DebugPanel
 

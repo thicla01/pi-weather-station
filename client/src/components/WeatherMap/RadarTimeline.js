@@ -103,6 +103,9 @@ function formatTickLabel(offsetMin) {
  * @param {boolean} props.sourceStale Last frame-list refresh failed — chip flips to the warn tone
  * @param {string} [props.sourceName] Name on the source chip: the frame
  *   source the frames come from (ui/radarSources.js frameSourceLabel)
+ * @param {string} [props.standsInFor] Name of the source the user chose
+ *   when it is out and `sourceName` stands in for it (ui/radarFallback.js):
+ *   the chip then says so, in the warn tone
  * @param {boolean} [props.shellLive] Overlay shell only: LayoutPi's
  *   overlay shell keeps the scrubber mounted outside MIN: false there,
  *   which makes it inert (hidden by the overlay shell's rules in
@@ -141,6 +144,7 @@ const RadarTimeline = ({
   compact,
   sourceStale,
   sourceName = "RainViewer",
+  standsInFor,
   shellLive,
   shellEngaged,
   onShellEngage,
@@ -281,9 +285,22 @@ const RadarTimeline = ({
   const cadenceMin = frames.length > 1
     ? Math.max(1, Math.round((frames[1].time - frames[0].time) / 60))
     : null;
-  const sourceLabel = compact || cadenceMin == null
+  const plainSourceLabel = compact || cadenceMin == null
     ? sourceName
     : `${sourceName} · ${cadenceMin} min`;
+  // A source that stands in for the one the user chose: the chip names the
+  // one that is out instead of the cadence. The short screens have no room
+  // for that: there the name is followed by one word, and the sentence is
+  // the chip's title. Either way in the warn tone.
+  let sourceLabel = plainSourceLabel;
+  if (standsInFor) {
+    sourceLabel = compact
+      ? t("radar.timeline.standInShort", { name: sourceName })
+      : t("radar.timeline.standIn", { name: sourceName, source: standsInFor });
+  }
+  const standInTitle = standsInFor
+    ? t("radar.timeline.standInTitle", { name: sourceName, source: standsInFor })
+    : undefined;
 
   return (
     <div
@@ -362,8 +379,8 @@ const RadarTimeline = ({
           </button>
         )}
         <div
-          className={`${styles.rtSourceChip} ${sourceStale ? styles.rtSourceChipStale : ""}`}
-          title={sourceStale ? t("radar.timeline.sourceStale") : undefined}
+          className={`${styles.rtSourceChip} ${sourceStale || standsInFor ? styles.rtSourceChipStale : ""}`}
+          title={standInTitle ?? (sourceStale ? t("radar.timeline.sourceStale") : undefined)}
         >
           {sourceLabel}
         </div>
@@ -428,6 +445,7 @@ RadarTimeline.propTypes = {
   compact: PropTypes.bool,
   sourceStale: PropTypes.bool,
   sourceName: PropTypes.string,
+  standsInFor: PropTypes.string,
   shellLive: PropTypes.bool,
   shellEngaged: PropTypes.bool,
   onShellEngage: PropTypes.func,

@@ -12,6 +12,7 @@ import passwordIcon from "@iconify/icons-carbon/password";
 import constructIcon from "@iconify/icons-ion/construct-outline";
 import i18n from "~/i18n";
 import { AppContext } from "~/AppContext";
+import { isRadarFallbackActive } from "~/ui/radarFallback";
 import { getPalette } from "~/ui/tokens";
 import { useTimeOfDay } from "~/ui/hybrid";
 import { resolvePanelFontSizeZoom } from "~/ui/fontSize";
@@ -620,12 +621,22 @@ const SectionConfig = ({ ctx, lang, remote }) => {
     mapApiKey, weatherApiKey, reverseGeoApiKey,
     anthropicApiKey, airNowApiKey, openAqApiKey,
     customLat, customLon,
-    radarSource, saveRadarSource,
+    radarSource, saveRadarSource, radarFallback,
     brightnessPercent, brightnessAvailable, brightnessMinPercent, setBrightnessLive,
     displayScaleAvailable, displayScaleOverride, displayScaleAuto, displayScaleApplied,
     displayScaleChoices, saveDisplayScale, relaunchKiosk,
     saveSettingsToJson,
   } = ctx;
+  // LibreWXR is out and RainViewer stands in for it on the map
+  // (ui/radarFallback.js): said under the radar source, whose value stays.
+  // "Unavailable", the chip's word, and not "is not answering": the rule
+  // also stands in for an instance that answers with frozen data.
+  const radarStandInNote = isRadarFallbackActive(radarFallback, radarSource)
+    ? lbl(lang,
+      "LibreWXR is unavailable: the map shows RainViewer for now and will go back to LibreWXR by itself.",
+      "LibreWXR est indisponible : la carte affiche RainViewer pour l'instant et reviendra d'elle-même à LibreWXR.",
+      "LibreWXR no está disponible: el mapa muestra RainViewer por ahora y volverá solo a LibreWXR.")
+    : null;
 
   // What "Auto" currently resolves to, as a percent, for the Auto chip
   // label (no detection / baseline / a downward-lying EDID ⇒ 100 %).
@@ -857,10 +868,10 @@ const SectionConfig = ({ ctx, lang, remote }) => {
           value={radarSource || "rainviewer"}
           onChange={saveRadarSource}
           disabled={remote}
-          helper={radarSource === "librewxr" ? lbl(lang,
+          helper={radarSource === "librewxr" ? [radarStandInNote, lbl(lang,
             "Open-source radar (librewxr.net) with a 60-min forecast on the timeline. Data: NOAA, Environment Canada, EUMETNET, ECMWF and other national services. Radar alerts still use RainViewer.",
             "Radar libre (librewxr.net) avec une prévision de 60 min sur la chronologie. Données : NOAA, Environnement Canada, EUMETNET, ECMWF et d'autres services nationaux. Les alertes radar utilisent toujours RainViewer.",
-            "Radar de código abierto (librewxr.net) con un pronóstico de 60 min en la línea de tiempo. Datos: NOAA, Environment Canada, EUMETNET, ECMWF y otros servicios nacionales. Las alertas de radar siguen usando RainViewer.") : undefined}
+            "Radar de código abierto (librewxr.net) con un pronóstico de 60 min en la línea de tiempo. Datos: NOAA, Environment Canada, EUMETNET, ECMWF y otros servicios nacionales. Las alertas de radar siguen usando RainViewer.")].filter(Boolean).join(" ") : undefined}
         />
         {brightnessAvailable ? (
           <BrightnessSlider

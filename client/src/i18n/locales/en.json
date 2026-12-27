@@ -379,6 +379,9 @@
       "frameCounts": "{{past}} past frames · {{future}} forecast",
       "framesPastOnly": "{{past}} past frames",
       "sourceStale": "Radar frame list is stale — the last refresh failed",
+      "standIn": "{{name}} · {{source}} unavailable",
+      "standInShort": "{{name}} (fallback)",
+      "standInTitle": "{{source}} is not available: the map shows {{name}} until it is back",
       "forecastChipShort": "Fcst {{off}}",
       "frameCountsShort": "{{past}} + {{future}} frames"
     },
