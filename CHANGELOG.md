@@ -1124,6 +1124,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   in-app updater applies the fix; it takes effect on the next page load.
 
 ### Security
+- **Localhost-only routes now refuse a page of another site, even from the Pi itself.** The
+  locality gates (`localhostOnly`, `debugLocalhostOnly`, `req.isLocal`) looked at the socket peer
+  only. The kiosk's own page and any other page open in a browser on the same machine, or on a
+  desktop tunnelled to `localhost`, both connect from `127.0.0.1`. Such a page cannot read the
+  server's answers (no CORS header is ever sent) and its JSON writes die at the browser's preflight,
+  but a request it can send without one, a GET or a POST with no body, passed every gate: it could
+  start an update (`POST /api/update`), relaunch the kiosk (`POST /api/relaunch-kiosk`) or force an
+  update check, without seeing the result. Reproduced in Chromium 156 on the previous code: a
+  scratch page on another origin sent a POST to a gated route, and the server logged no refusal
+  (one line per page once fixed).
+  - The server's one locality test (`isLocalRequest`, new `server/localGate.js`) is now a loopback
+    socket peer **and** no evidence from the browser that the request comes from another origin: a
+    `Sec-Fetch-Site` header other than `same-origin` or `none` (when present it decides alone;
+    `same-site`, another port of this machine, is refused), or, without that header, an `Origin`
+    that does not name the `Host`. A request with neither header passes (curl, the Sense HAT
+    daemons, the deploy scripts): nothing is refused for a header it lacks.
+  - A request refused this way is treated like a remote one everywhere: gates answer 403, `GET
+    /settings` is masked, `GET /api/is-local` says `false`, test alerts stay hidden, and the two
+    remote limiters count it, so a page that floods a gated route gets 60 refusals (and log lines)
+    a minute, then 429, while the kiosk's own page on the same socket peer is never counted. It is
+    not listed among the remote clients: its peer is this machine.
+  - Checked on the fixed code. The app's own page, loaded directly and through a relay on another
+    port (Chromium 156, `http://localhost`): `isLocal` true, a gated read 200, a gated POST accepted
+    by the gate, `/settings` unmasked; its requests carry `Sec-Fetch-Site: same-origin`, its POSTs
+    an `Origin` equal to the `Host`, a page load `none`. A scratch page on `127.0.0.1` (cross-site)
+    and one on `localhost` at another port (same-site): their POST to a gated route is refused and
+    logged. By curl, against the server without the fix, each header variant on a gated read.
+  - **Not verified:** Firefox, Safari, the kiosk on `https://localhost:8443` with its self-signed
+    certificate, and a Pi. A wrong refusal would stop a kiosk from saving its settings and from
+    updating in place. The header values the scratch pages sent were not recorded: "cross-site"
+    and "same-site" are what the Fetch Metadata specification says for those two origins.
+  - **Not covered: DNS rebinding.** A page whose host name is re-pointed at `127.0.0.1` is
+    same-origin for the browser, and its `Origin` equals its `Host`. Over HTTPS the certificate
+    does not match such a name; the cleartext fallback on `127.0.0.1:8080` and a browser told to
+    ignore certificate errors are exposed. See ROADMAP › Technical debt.
+  - The cross-origin test comes from [Aryeh95/Sweep](https://github.com/Aryeh95/Sweep) (`82c9a0b`);
+    the rule differs (Sweep refuses `Origin: null` even when `Sec-Fetch-Site` says same-origin, and
+    adds the list of accepted `Host` names left out here).
 - **Remote clients are now rate-limited on the routes that had no limiter; the kiosk is not.**
   Two groups of routes were outside `apiLimiter` and `tileLimiter`. `GET /settings` and
   `GET /api/cert.pem` answered a remote client as often as it asked, reading a file each time.

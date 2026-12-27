@@ -19,10 +19,13 @@
 // With one shared counter, a minute of panning would have used up what the
 // page's next `GET /settings` needs to start.
 //
-// The local peer is never counted. The kiosk's page needs `GET /settings` to
+// A local request is never counted. The kiosk's page needs `GET /settings` to
 // start, and its own writes (brightness, map position, settings) must not
 // compete with anything: on the Pi every local process shares one socket
-// peer, `127.0.0.1`.
+// peer, `127.0.0.1`. "Local" is the server's locality test, `isLocalRequest`
+// (server/localGate.js): since 2026-12 a request that a browser marks as
+// coming from another site is not local even from that peer, so it is counted
+// here like a remote one — its refusals at the gates are log lines too.
 
 const { socketPeerKeyGenerator } = require("./rateLimitKey");
 
@@ -46,9 +49,10 @@ const GATE_LIMIT_MAX = 60;
  * so that a test can build the same limiter around a locality test of its own
  * (every request of a test arrives from loopback).
  *
- * @param {Function} isLocal (req) => boolean, the server's locality test. It
- *   must read the socket peer, never `req.ip`: see `socketIsLocal` in
- *   server/index.js.
+ * @param {Function} isLocal (req) => boolean, the server's locality test:
+ *   `isLocalRequest` of server/localGate.js. It must read the socket peer,
+ *   never `req.ip` (see `socketIsLocal` in server/index.js), and it is the
+ *   test the gates themselves ask, so the limiter counts what they refuse.
  * @param {Number} max requests a remote peer may make in a minute:
  *   REMOTE_READ_LIMIT_MAX or GATE_LIMIT_MAX
  * @returns {Object} options for `rateLimit()`
