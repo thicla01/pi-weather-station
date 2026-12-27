@@ -1320,10 +1320,15 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
   // its reads feed the stand-in rule.
   const radarWatched = !radarFallbackActive && radarFallbackSourceFor(radarSource) !== null;
   const commitRadarFallback = useCallback((next) => {
-    const before = radarFallbackRef.current;
     radarFallbackRef.current = next;
-    // Most reads change nothing: no context update then, so nothing re-renders.
-    if (!sameRadarFallback(before, next)) setRadarFallback(next);
+    // Most reads change nothing: the published state is then handed back
+    // as it is, and nothing re-renders. Compared with what is PUBLISHED,
+    // not with the ref: a tap on the option already selected in Settings
+    // clears the published state alone (saveRadarSource), and a read that
+    // leaves the ref as it was must still publish it. Compared with the
+    // ref, a frozen LibreWXR stayed on screen with no warning after such
+    // a tap (2026-12-27).
+    setRadarFallback((published) => (sameRadarFallback(published, next) ? published : next));
   }, [setRadarFallback]);
   const mapTimestamps = radarFrameIndex && radarFrameIndex.source === radarIndexSource
     ? radarFrameIndex.frames

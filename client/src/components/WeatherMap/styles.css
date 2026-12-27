@@ -856,6 +856,27 @@
   color: var(--c-warn, #c47a18);
 }
 
+/* Stand-in copies of the chip (RainViewer drawn while LibreWXR is out,
+ * ui/radarFallback.js). RadarTimeline renders both; one shows. The full
+ * one ("RainViewer · LibreWXR unavailable", ~260 px at the medium font
+ * size) only where the bar is wide: LayoutDesktop. Everywhere else the
+ * short one ("RainViewer (fallback)"), which is about as wide as the
+ * regular "RainViewer · 10 min". The chip is `flex: none` and the time
+ * block takes what is left: on LayoutPi's stacked rail the full copy
+ * left the time block 0 px at 800×600, and too little at 1024×600 with
+ * the large font size. */
+.rt-stand-in-full {
+  display: none;
+}
+
+:global(.ambientRoot[data-layout="desktop"]) .rt-stand-in-full {
+  display: inline;
+}
+
+:global(.ambientRoot[data-layout="desktop"]) .rt-stand-in-short {
+  display: none;
+}
+
 /* ---------- Track row ---------- */
 .rt-track-wrap {
   position: relative;

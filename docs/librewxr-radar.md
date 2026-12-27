@@ -312,7 +312,9 @@ Only if RainViewer's own index was read at that refresh: with both out, nothing 
 
 **What you see.** RainViewer's frames, colours, legend and credit, and no forecast zone on the
 timeline. The timeline's source chip turns to its warn tone and reads "RainViewer · LibreWXR
-unavailable"; on a short screen (the 7" kiosk) it reads "RainViewer (fallback)". Settings → Radar
+unavailable" on the wide layout (1280 px and up), "RainViewer (fallback)" on the others: the 7"
+and 10.1" kiosks' bar has no room for both names (the chip takes its natural width and the time
+gets what is left; at 800×600 the full text pushed the time out of the bar). Settings → Radar
 source keeps LibreWXR selected and says, above the option's description, that the map shows
 RainViewer for now. Nothing else says it: with the timeline closed, the credit under the map
 ("RainViewer") and the legend are the only signs.
@@ -323,16 +325,26 @@ LibreWXR frames back. After a return, two failed reads in a row are needed again
 
 **What it does not cover.** The index is the only signal. An instance whose index answers with
 fresh times while its tiles fail (errors, or empty images) is not detected: the refused tiles are
-held 65 s and asked for again, as before. And a page that changes source, in either direction,
-has no frame list for the moment it takes the other index to arrive.
+held 65 s and asked for again, as before. A page that changes source, in either direction, has no
+frame list for the moment it takes the other index to arrive; LibreWXR's list also waits for
+RainViewer's index at each refresh (the rule needs both), 10 s at most. And an instance that
+comes back and fails again at once leaves the map without radar for the minute before the retry:
+the page has read its index by then, so two failures are needed.
+
+**How far behind LibreWXR normally runs is not known.** The 30-minute and 20-minute limits were
+chosen from the 10-minute frame spacing, with the instance down. If its newest frame is usually
+20 to 30 minutes behind RainViewer's, a kiosk set to it would stay on RainViewer, or go back and
+forth. To compare on the two live indexes once the instance is back, before a fleet relies on it.
 
 **How it was checked.** On the outage of 2026-12-27, in Chromium on a Mac: the switch to
-RainViewer at page load (1280×800 and 800×480) and the Settings note. To the page that outage was
-a network error, not a status: Cloudflare's 530 page carries no CORS header. The return, and the
-two failures with their retry (seen 60 s after the first, at the real cadence), by handing the
-page a copy of RainViewer's frame times in place of LibreWXR's index, then taking it away. Not
-checked: a real return of the instance, the 30-minute rule on a live index (tests only), Firefox,
-a Pi.
+RainViewer at page load and the Settings note; the chip at 1280×800, 1024×600, 800×600 and
+800×480, in Spanish (the longest text); ECCC and RainViewer modes still load. To the page that
+outage was a network error, not a status: Cloudflare's 530 page carries no CORS header. Against a
+simulated index (RainViewer's frame times handed to the page in place of LibreWXR's): the return;
+the two failures with their retry, seen 60 s after the first at the real cadence; a frozen index
+(40 minutes behind), which also showed a defect fixed before release — a tap on the LibreWXR
+option already selected left the frozen frames on screen with no warning. Not checked: a real
+return of the instance, the limits against its real lag (above), Firefox, a Pi.
 
 ### Credits
 

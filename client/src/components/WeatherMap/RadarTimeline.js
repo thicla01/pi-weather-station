@@ -289,15 +289,24 @@ const RadarTimeline = ({
     ? sourceName
     : `${sourceName} · ${cadenceMin} min`;
   // A source that stands in for the one the user chose: the chip names the
-  // one that is out instead of the cadence. The short screens have no room
-  // for that: there the name is followed by one word, and the sentence is
-  // the chip's title. Either way in the warn tone.
-  let sourceLabel = plainSourceLabel;
-  if (standsInFor) {
-    sourceLabel = compact
-      ? t("radar.timeline.standInShort", { name: sourceName })
-      : t("radar.timeline.standIn", { name: sourceName, source: standsInFor });
-  }
+  // one that is out instead of the cadence, in the warn tone. Only the wide
+  // layout has room for both names: the chip takes its natural width and
+  // the time block gets what is left, so at 800×600 the full text pushed
+  // the time and the frame count out of the bar, and at 1024×600 it left
+  // them too little at the large font size. Both copies are rendered and
+  // the stylesheet shows one by layout (`rt-stand-in-*`): the full one on
+  // LayoutDesktop, the short one (the name and one word) everywhere else.
+  // The sentence is the chip's title in both.
+  const sourceLabel = standsInFor ? (
+    <>
+      <span className={styles.rtStandInFull}>
+        {t("radar.timeline.standIn", { name: sourceName, source: standsInFor })}
+      </span>
+      <span className={styles.rtStandInShort}>
+        {t("radar.timeline.standInShort", { name: sourceName })}
+      </span>
+    </>
+  ) : plainSourceLabel;
   const standInTitle = standsInFor
     ? t("radar.timeline.standInTitle", { name: sourceName, source: standsInFor })
     : undefined;

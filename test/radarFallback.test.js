@@ -26,6 +26,7 @@ const {
   afterRadarIndexFailure,
   afterRadarIndexRead,
   radarFallbackRetryMs,
+  sameRadarFallback,
 } = require("../client/src/ui/radarFallback");
 
 const MIN = 60 * 1000;
@@ -179,6 +180,18 @@ test("the rule never mutates the state it is given", () => {
   assert.deepEqual(s, { forSource: "librewxr", failures: 0, seen: true, active: false });
 });
 
+test("two states are the same when their four fields are, and null only equals null", () => {
+  const state = { forSource: "librewxr", failures: 1, seen: true, active: false };
+  assert.equal(sameRadarFallback(state, { ...state }), true);
+  assert.equal(sameRadarFallback(null, null), true);
+  assert.equal(sameRadarFallback(undefined, null), true);
+  assert.equal(sameRadarFallback(null, state), false);
+  assert.equal(sameRadarFallback(state, null), false);
+  for (const change of [{ forSource: "eccc" }, { failures: 2 }, { seen: false }, { active: true }]) {
+    assert.equal(sameRadarFallback(state, { ...state, ...change }), false, JSON.stringify(change));
+  }
+});
+
 // ═══ Wiring — where the map applies the rule ════════════════════════
 //
 // The rule alone changes nothing on screen. These read the sources (comments
@@ -226,9 +239,18 @@ test("map: whatever draws frames follows the drawn source, never the setting", (
 test("map: the timeline is told which source is out, by its name", () => {
   assert.match(MAP, /standsInFor=\{radarFallbackActive \? frameSourceLabel\(radarSource\) : undefined\}/);
   const timeline = code("components", "WeatherMap", "RadarTimeline.js");
-  assert.match(timeline, /t\("radar\.timeline\.standIn", \{ name: sourceName, source: standsInFor \}\)/);
-  // The short screens (the 7" kiosk) have no room for the other name.
-  assert.match(timeline, /compact\s*\? t\("radar\.timeline\.standInShort", \{ name: sourceName \}\)/);
+  // Both copies are rendered, each in its own span; the stylesheet shows
+  // the full one on LayoutDesktop only (the bar is too narrow elsewhere:
+  // at 800×600 the full copy pushed the time out of the bar).
+  assert.match(timeline, /<span className=\{styles\.rtStandInFull\}>\s*\{t\("radar\.timeline\.standIn", \{ name: sourceName, source: standsInFor \}\)\}\s*<\/span>/);
+  assert.match(timeline, /<span className=\{styles\.rtStandInShort\}>\s*\{t\("radar\.timeline\.standInShort", \{ name: sourceName \}\)\}\s*<\/span>/);
+  const css = fs.readFileSync(path.join(SRC, "components", "WeatherMap", "styles.css"), "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(css, /\.rt-stand-in-full \{\s*display: none;\s*\}/);
+  assert.match(css, /:global\(\.ambientRoot\[data-layout="desktop"\]\) \.rt-stand-in-full \{\s*display: inline;\s*\}/);
+  assert.match(css, /:global\(\.ambientRoot\[data-layout="desktop"\]\) \.rt-stand-in-short \{\s*display: none;\s*\}/);
+  // No other rule shows the full copy.
+  assert.equal(css.match(/\.rt-stand-in-full\b/g).length, 2);
   assert.match(timeline, /standsInFor: PropTypes\.string,/);
   for (const lang of ["en", "fr", "es"]) {
     const { timeline: keys } = JSON.parse(fs.readFileSync(path.join(SRC, "i18n", "locales", `${lang}.json`), "utf8")).radar;
@@ -247,6 +269,25 @@ test("map: a watched read feeds the rule, and the one early retry is cleared wit
   assert.match(MAP, /afterRadarIndexFailure\(before, \{ standInNewestMs \}\)/);
   assert.match(MAP, /const retryMs = radarFallbackRetryMs\(next\);\s*if \(retryMs != null\) \{\s*clearTimeout\(retryTimer\);\s*retryTimer = setTimeout\(updateTimeStamps, retryMs\);/);
   assert.match(MAP, /clearInterval\(mapTimestampsInterval\);\s*clearTimeout\(retryTimer\);/);
+});
+
+test("map: a state is published unless it equals what is PUBLISHED, whatever the ref held", () => {
+  // Settings clears the published state alone when the option already
+  // selected is tapped again. A read that leaves the map's own copy as it
+  // was (a frozen index read twice gives two equal states) must still
+  // publish it: compared with the copy, the map kept drawing the frozen
+  // source with no warning.
+  assert.match(MAP, /setRadarFallback\(\(published\) => \(sameRadarFallback\(published, next\) \? published : next\)\);/);
+  assert.doesNotMatch(MAP, /sameRadarFallback\((?!published, next\))/);
+  // The rule's side of it: such a read changes nothing in the state.
+  const standing = afterRadarIndexRead(
+    { forSource: "librewxr", failures: 1, seen: false, active: true },
+    { newestMs: T0 - 40 * MIN, standInNewestMs: T0 },
+  );
+  assert.equal(standing.active, true);
+  const again = afterRadarIndexRead(standing, { newestMs: T0 - 40 * MIN, standInNewestMs: T0 });
+  assert.equal(sameRadarFallback(standing, again), true);
+  assert.equal(sameRadarFallback(null, again), false);
 });
 
 test("map: the return probe runs only while standing in, at the regular refresh rate", () => {
