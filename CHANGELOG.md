@@ -510,6 +510,61 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   "Dependency batch of 2026-12-19". CI only: nothing changes on a Pi. (PR #480)
 
 ### Changed (dependency maintenance, 2026-12)
+- **Dependency maintenance, 2026-12-28.** The weekly Dependabot run opened three PRs. Two are
+  taken, with the **client bundle rebuilt** (one file, +752 bytes); **the third is left out,
+  because it would change the minifier of the whole kiosk bundle**. Each PR was verified in a
+  throwaway tree on master `4fc9da49`, one PR per stage, starting from the committed bundle
+  rebuilt byte-identical (13 files of 13).
+  - **Server (PR #502):** `@anthropic-ai/sdk` 1.20.0 → 1.23.0. The notes of 1.21.0 to 1.23.0
+    are about the administration and analytics resources, the agent toolset, credential files
+    and beta headers the app does not send; `messages.create` without streaming is not in
+    them. Against a local fake Anthropic server, under Node 22 and Node 24, 33 of 36 scenarios
+    give the same results as with 1.20.0 (the request is byte-identical apart from the SDK's
+    version headers). The three that differ are one announced change: **a key that a header
+    refuses no longer shows in the error text.** With 1.20.0 a stored key that held a line
+    break failed with the runtime's message, which quotes the header value, and that text is
+    what the server records for the service: it went to `server.log` and, from the second
+    failure in a row, to the `issues` of `GET /api/health`, for a remote client too. With
+    1.23.0 the text names the header and nothing else. Measured with a fake key; nothing says
+    a real one ever took that path. Six real Claude calls through the handler answered 200:
+    one made directly, five by the page loads of the browser pass below. Loading the SDK costs
+    the same (about 185 ms on the Mac, same memory). See the SDK 1.23.0 item in
+    [`docs/ai-summary.md`](docs/ai-summary.md).
+  - **Client, runtime (PR #504):** `@babel/core` 8.1.7 → 8.1.9, `i18next` 27.2.12 → 27.2.16,
+    `i18next-browser-languagedetector` 8.3.1 → 8.3.2, `react-chartjs-2` 6.0.0 → 6.0.2,
+    `react-i18next` 18.0.3 → 18.0.4. With the Babel change alone the bundle is byte-identical,
+    so the output of Babel and of the React Compiler does not move. The 752 bytes are i18next
+    (+691), react-chartjs-2 (+57) and the language detector (+4); react-i18next adds nothing
+    (its one change is in `IcuTrans`, which the app does not import). With the minifier's
+    renamed identifiers set aside, the bundle differs in 17 places, all in those three
+    libraries. **i18next 27.2.16 closes the two advisories the batch of 2026-12-22 left open**
+    (GHSA-8wxj-2q28-5gvw and GHSA-5xg9-f724-hv46). Every leaf of the three locale files (439
+    each) and 39 language scenarios (browser and stored codes, with region, case and hostile
+    values) resolve the same as with 27.2.12. **react-chartjs-2 6.0.1 rewrote the effects that
+    create and destroy the chart and hand its instance to the `ref`**, the `ref` `MetricChart`
+    sizes the chart through on the 7" layout. The old and the new bundle were compared in a
+    browser, swapped under the same server and the same forecast data: the six charts (24 h
+    and 5 days, each for temperature, wind and precipitation) at 1280×800, entered from the
+    chart and from the hours grid, then in the 7" forecast view at text sizes M and L. Canvas
+    pixels, scales, ticks and elements, the hover map and the tooltips: 2 609 values, none
+    differs. The language follows a stored `es`, `en` and `fr-CA`, and the browser's when
+    none is stored; no console error.
+  - **Client, build tools (PR #503): not taken.** `eslint-plugin-jsdoc` 65.8.2 → 65.9.0 and
+    `webpack` 5.113.0 → 5.114.1. Since 5.114.0 webpack minifies production JavaScript with a
+    minifier of its own instead of Terser, and this project's configuration names no minifier.
+    Built with this PR, `bundle.min.js` goes from 1 911 656 to 1 942 831 bytes (+31 175, and
+    +9 582 gzipped), fewer than half of its statements are unchanged, and the secondary chunk
+    changes too. 5.114.1 is the newest release that Dependabot's seven-day cooldown lets
+    through; 5.114.2, 5.114.3 and 5.114.4 (21 to 25 December) each list fixes for wrong
+    minifier output. That bundle was built, not run. The jsdoc half is neutral: lint 0 / 0,
+    the same resolved configuration, and the five faulty fixtures draw the same 155 messages.
+    The PR stays open; the choice to make is in ROADMAP, "Dependency batch of 2026-12-28".
+
+  1 685 tests pass under Node 22 and Node 24 on master, with PR #502, with PRs #502 and #504,
+  and on the final tree; lint stays at 0 errors / 0 warnings; both lockfiles are consistent;
+  `npm audit` reads the same before and after on both of them.
+  **Server dep must be reinstalled on each Pi** (the in-app updater runs `npm ci --omit=dev`;
+  a bare `git pull` does not); kiosks pick up the new bundle on their next reload.
 - **`css-what` 6.2.2 → 8.1.0 by an `overrides` entry, 2026-12-24 (Dependabot alert 91).** A
   development dependency of the client build, never installed on a Pi: `html-webpack-plugin` →
   `pretty-error` → `renderkid` → `css-select` 4.3.0, which asks for `css-what` ^6.0.1. The
