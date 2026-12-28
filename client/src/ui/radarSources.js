@@ -70,6 +70,59 @@ const FRAME_RECHECK_DELAYS_MS = new Map([
 ]);
 
 /**
+ * Colour scheme, by NAME, in which a frame source draws snow in colours of
+ * its own that read on a coloured basemap (none: the source's snow keeps
+ * the map's default treatment).
+ *
+ * LibreWXR's snow colours are a ramp of very pale blues that, on the
+ * default light basemap (streets-v12), composite to that map's own water
+ * colour: the layer therefore asks for snow in the RAIN colours
+ * (docs/librewxr-radar.md). "Universal Blue: Enhanced Snow" (LibreWXR
+ * PR 78, proposed from this project and merged 2026-12-27) keeps scheme
+ * 2's rain colours and draws snow in a violet ramp that reads there.
+ *
+ * By name, never by number: an instance numbers its schemes itself (the
+ * new one is 15 on LibreWXR's `main`; a self-hosted instance with an
+ * external scheme file may differ), and a number it does not know is not
+ * refused: it silently draws another scheme (7), whose colours the legend
+ * would not match. The instance's frame index lists what it serves, as
+ * `radar.colorSchemes: [{ id, name }]` (read on the public instance
+ * 2026-12-28: 15 schemes, ids 0 to 14, this one not deployed yet).
+ */
+const FRAME_SNOW_SCHEME_NAMES = new Map([
+  ["librewxr", "Universal Blue: Enhanced Snow"],
+]);
+
+/** Largest scheme number a tile URL may carry: 255 is the raw (greyscale dBZ) mode, not a colour scheme. */
+const MAX_COLOUR_SCHEME_ID = 254;
+
+/**
+ * The number under which a frame source's index offers its snow scheme
+ * (FRAME_SNOW_SCHEME_NAMES), to put in the tile URL.
+ *
+ * The number comes from the network and goes into a URL: only a whole
+ * number from 0 to 254 is accepted, as a number (a string "15" is not).
+ * The first entry with the exact name decides; if its number is not
+ * acceptable the answer is null, not the next entry's.
+ *
+ * @param {string} source - A frame source.
+ * @param {unknown} data - The parsed index payload (anything).
+ * @returns {?number} The scheme number, or null when the source has no snow scheme or its index does not offer it.
+ */
+function snowSchemeFromIndex(source, data) {
+  const name = FRAME_SNOW_SCHEME_NAMES.get(source);
+  if (name === undefined) return null;
+  const radar = data != null && typeof data === "object" ? data.radar : null;
+  const schemes = radar != null && typeof radar === "object" && Array.isArray(radar.colorSchemes)
+    ? radar.colorSchemes
+    : [];
+  const entry = schemes.find((s) => s != null && typeof s === "object" && s.name === name);
+  if (!entry) return null;
+  const { id } = entry;
+  return Number.isInteger(id) && id >= 0 && id <= MAX_COLOUR_SCHEME_ID ? id : null;
+}
+
+/**
  * Delay before the tiles of a newly arrived newest frame are revalidated.
  *
  * @param {string} source - A frame source.
@@ -185,6 +238,7 @@ module.exports = {
   frameIndexUrl,
   frameSourceLabel,
   frameRecheckDelayMs,
+  snowSchemeFromIndex,
   framesFromIndex,
   newestPastFrameMs,
 };

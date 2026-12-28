@@ -391,7 +391,9 @@
     "legendOpen": "Ouvrir la légende",
     "legendClose": "Fermer",
     "legendRadii": "Rayons d'analyse",
-    "legendPrecip": "Précipitations"
+    "legendPrecip": "Précipitations",
+    "legendRain": "Pluie",
+    "legendSnow": "Neige"
   },
   "controls": {
     "resetMapPosition": "Recentrer la carte sur la position de départ",

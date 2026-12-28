@@ -8,6 +8,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- **LibreWXR: snow in colours of its own, with a snow bar in the legend, as soon as the instance
+  offers them.** The LibreWXR layer draws snow in the rain colours, because scheme 2's snow colours
+  (very pale blues) all but vanish on the default light basemap. A scheme whose snow reads there,
+  "Universal Blue: Enhanced Snow" (same rain colours, snow in a violet ramp), was proposed to
+  LibreWXR from this project and merged there on 2026-12-27. The map now reads the list of schemes
+  in the instance's frame index: when that name is listed, the tiles are asked in it with snow in
+  its own colours (`<number>/1_1`, the number taken from the index, never written in the code) and
+  the legend's precipitation section shows two named bars, Rain and Snow; when it is not, nothing
+  changes (`2/1_0`). **On 2026-12-28 the public instance does not offer the scheme yet** (v1.2.0,
+  15 schemes): the day it does, every map set to LibreWXR switches at its next read of the index,
+  with no update of this application in between, and its layers reload once. The scheme's real
+  colours have therefore not been seen in the app; the switch was checked against the real index
+  with one entry added. `snowSchemeFromIndex` in `client/src/ui/radarSources.js`,
+  `docs/librewxr-radar.md` › "The violet ramp".
 - **A map set to LibreWXR draws RainViewer while LibreWXR is out, and goes back by itself.**
   LibreWXR's public instance is a volunteer's server; on 2026-12-27 it answered 530 for hours, and
   a kiosk set to it kept its last frames under a warning chip, or drew no radar at all when its
@@ -19,8 +33,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   (their bar has no room for both names), and Settings → Radar source says the same under the
   option, which stays selected: the setting is not changed. The page asks LibreWXR again every 10
   minutes and returns to it on the first fresh answer. Not covered: an instance whose index
-  answers while its tiles fail. Not known yet: how far behind RainViewer the instance normally
-  runs (it was down), which the 30-minute limit depends on. Both index reads now have a 10 s
+  answers while its tiles fail. How far behind RainViewer the instance runs, which
+  the 30-minute limit depends on, was measured once it was back (2026-12-28): the same newest
+  frame, one frame (10 minutes) behind for about a minute after a publication. Both index reads now have a 10 s
   timeout. Rule in
   `client/src/ui/radarFallback.js`, tests in `test/radarFallback.test.js`; details in
   `docs/librewxr-radar.md`.

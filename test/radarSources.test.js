@@ -33,6 +33,7 @@ const {
   frameSourceLabel,
   framesFromIndex,
   newestPastFrameMs,
+  snowSchemeFromIndex,
 } = require("../client/src/ui/radarSources");
 const { RADAR_MAX_ZOOM } = require("../client/src/ui/radarFrameStack");
 const { __test: radar } = require("../server/radarAnalyzerCtrl");
@@ -42,6 +43,7 @@ const MAP_FILE = path.join(SRC, "components", "WeatherMap", "index.js");
 const MAP_CSS = path.join(SRC, "components", "WeatherMap", "styles.css");
 const SETTINGS_FILE = path.join(SRC, "components", "ambient", "SettingsPanel", "index.js");
 const APP_CONTEXT_FILE = path.join(SRC, "AppContext.js");
+const LEGEND_FILE = path.join(SRC, "components", "WeatherMap", "RadarLegend.js");
 
 /**
  * A source file with its comment lines blanked (same masking as
@@ -182,26 +184,96 @@ test("newestPastFrameMs: the last past frame in ms, forecast frames ignored", ()
   assert.equal(newestPastFrameMs(null), null);
 });
 
-test("client: the LibreWXR tile URL has RainViewer's path shape, size and scheme, as WebP, with snow in the rain colours", () => {
+test("client: the LibreWXR tile URL has RainViewer's path shape and size, as WebP, in one of two forms", () => {
   const code = masked(MAP_FILE);
-  const libre = /const libreWxrTileUrl = \(path\) => `([^`]*)`;/.exec(code);
+  const libre = /const libreWxrTileUrl = \(path, snowScheme\) => \(snowScheme == null\s*\? `([^`]*)`\s*: `([^`]*)`\);/.exec(code);
   const rain = /const rainViewerTileUrl = \(path\) => `([^`]*)`;/.exec(code);
-  assert.ok(libre, "libreWxrTileUrl template not found in WeatherMap/index.js");
+  assert.ok(libre, "libreWxrTileUrl (two templates on `snowScheme == null`) not found in WeatherMap/index.js");
   assert.ok(rain, "rainViewerTileUrl template not found in WeatherMap/index.js");
-  // `1_0`: smoothed, snow in the rain colours. LibreWXR's snow colours are
-  // very pale blues that all but vanish on the default light basemap,
-  // streets-v12 (a tile of snow looked nearly empty on 2026-12-23; they
-  // read on light-v10 / v11 and on the dark styles, but the rule is the
-  // same for every basemap, docs/librewxr-radar.md), and the legend shows
-  // the rain colours.
-  assert.equal(libre[1], "https://api.librewxr.net${path}/512/{z}/{x}/{y}/2/1_0.webp");
-  // Same template but for the host, the snow option and the image format.
-  assert.equal(
-    libre[1].replace("https://api.librewxr.net", "").replace(/\/1_0\.webp$/, ""),
-    rain[1].replace("https://tilecache.rainviewer.com", "").replace(/\/1_1\.png$/, ""),
-  );
+  const [, plain, withSnow] = libre;
+  // Without the snow scheme: scheme 2, `1_0` (smoothed, snow in the rain
+  // colours). Scheme 2's own snow colours are very pale blues that all but
+  // vanish on the default light basemap, streets-v12 (a tile of snow
+  // looked nearly empty on 2026-12-23), docs/librewxr-radar.md.
+  assert.equal(plain, "https://api.librewxr.net${path}/512/{z}/{x}/{y}/2/1_0.webp");
+  // With it: the number the index gave, `1_1` (smoothed, snow in that
+  // scheme's own ramp). The number is never written in the code.
+  assert.equal(withSnow, "https://api.librewxr.net${path}/512/{z}/{x}/{y}/${snowScheme}/1_1.webp");
+  assert.doesNotMatch(code, /\/15\/1_1|\/1[0-9]\/1_[01]\.webp/, "a scheme number written in the code would outlive the instance's numbering");
+  // Same template as RainViewer's but for the host, the scheme, the snow
+  // option and the image format.
+  const shape = (template) => template
+    .replace(/^https:\/\/[^/$]+/, "")
+    .replace(/\/(?:2|\$\{snowScheme\})\/1_[01]\.(?:webp|png)$/, "");
+  assert.equal(shape(plain), shape(rain[1]));
+  assert.equal(shape(withSnow), shape(rain[1]));
+  assert.equal(shape(plain), "${path}/512/{z}/{x}/{y}");
   // Both hosts are those of the two frame indexes.
-  assert.equal(new URL(libre[1].replace("${path}", "/v2/radar/1")).host, new URL(frameIndexUrl("librewxr")).host);
+  for (const template of [plain, withSnow]) {
+    assert.equal(new URL(template.replace("${path}", "/v2/radar/1").replace("${snowScheme}", "15")).host, new URL(frameIndexUrl("librewxr")).host);
+  }
+});
+
+test("snowSchemeFromIndex: the number listed under the scheme's exact name, for LibreWXR only", () => {
+  // The public instance's list as read on 2026-12-28 (ids 0 to 14), then
+  // with the scheme as LibreWXR's `main` numbers it.
+  const today = [
+    { id: 0, name: "Black and White" }, { id: 2, name: "Universal Blue" }, { id: 14, name: "Windy" },
+  ];
+  const index = (colorSchemes) => ({ radar: { past: [], nowcast: [], colorSchemes } });
+  assert.equal(snowSchemeFromIndex("librewxr", index(today)), null);
+  assert.equal(snowSchemeFromIndex("librewxr", index([...today, { id: 15, name: "Universal Blue: Enhanced Snow" }])), 15);
+  // By name: another instance may number it otherwise, and list it anywhere.
+  assert.equal(snowSchemeFromIndex("librewxr", index([{ id: 3, name: "Universal Blue: Enhanced Snow" }, ...today])), 3);
+  assert.equal(snowSchemeFromIndex("librewxr", index([{ id: 0, name: "Universal Blue: Enhanced Snow" }])), 0);
+  // The exact name only: the plain scheme, a renamed one and another case are not it.
+  for (const name of ["Universal Blue", "Universal Blue (Violet Snow)", "universal blue: enhanced snow", "Universal Blue: Enhanced Snow "]) {
+    assert.equal(snowSchemeFromIndex("librewxr", index([{ id: 15, name }])), null, name);
+  }
+  // No other source has a snow scheme, whatever its index says.
+  const offered = index([{ id: 15, name: "Universal Blue: Enhanced Snow" }]);
+  for (const source of ["rainviewer", "eccc", "", undefined, "constructor", "__proto__"]) {
+    assert.equal(snowSchemeFromIndex(source, offered), null, String(source));
+  }
+});
+
+test("snowSchemeFromIndex: the number goes into a URL, so only a whole number from 0 to 254 passes", () => {
+  const withId = (id) => ({ radar: { colorSchemes: [{ id, name: "Universal Blue: Enhanced Snow" }] } });
+  for (const id of [0, 1, 15, 254]) assert.equal(snowSchemeFromIndex("librewxr", withId(id)), id);
+  // 255 is the raw (greyscale dBZ) mode, not a colour scheme.
+  for (const id of [255, 256, -1, 15.5, NaN, Infinity, "15", "15/../x", null, undefined, true, [15], { id: 15 }]) {
+    assert.equal(snowSchemeFromIndex("librewxr", withId(id)), null, JSON.stringify(id) ?? String(id));
+  }
+  // The first entry with the name decides: a bad number is not skipped for a later entry.
+  assert.equal(snowSchemeFromIndex("librewxr", { radar: { colorSchemes: [
+    { id: "15", name: "Universal Blue: Enhanced Snow" },
+    { id: 9, name: "Universal Blue: Enhanced Snow" },
+  ] } }), null);
+});
+
+test("snowSchemeFromIndex: a missing or malformed list offers nothing", () => {
+  for (const data of [
+    null, undefined, "", 42, [], {}, { radar: null }, { radar: [] }, { radar: {} },
+    { radar: { colorSchemes: null } }, { radar: { colorSchemes: {} } }, { radar: { colorSchemes: "Universal Blue: Enhanced Snow" } },
+    { radar: { colorSchemes: [null, undefined, 15, "Universal Blue: Enhanced Snow", [], {}] } },
+    { colorSchemes: [{ id: 15, name: "Universal Blue: Enhanced Snow" }] },
+  ]) {
+    assert.equal(snowSchemeFromIndex("librewxr", data), null, JSON.stringify(data) ?? String(data));
+  }
+});
+
+test("client: the snow scheme is read with the drawn source's own index and kept with its frame list", () => {
+  const code = masked(MAP_FILE);
+  // Read where the index is read, by the module's rule, from the payload itself.
+  assert.match(code, /function getFrameIndex\(source\) \{\s*return axios\.get\(frameIndexUrl\(source\), \{ timeout: FRAME_INDEX_TIMEOUT_MS \}\)\.then\(\(res\) => \(\{\s*frames: framesFromIndex\(res\.data\),\s*snowScheme: snowSchemeFromIndex\(source, res\.data\),\s*\}\)\);\s*\}/);
+  // Stored in the same object as the frames: at a switch of source or a
+  // stand-in the list is dropped, and the scheme with it.
+  assert.match(code, /setRadarFrameIndex\(\{ source: radarIndexSource, frames, snowScheme \}\);/);
+  assert.equal(code.match(/setRadarFrameIndex\(/g).length, 1, "one writer of the frame list");
+  assert.match(code, /const radarSnowScheme = radarFrameIndex && radarFrameIndex\.source === radarIndexSource\s*\? radarFrameIndex\.snowScheme\s*: null;/);
+  // The legend's snow scale follows what the tiles are drawn in.
+  assert.match(code, /const legendSnowScale = radarSnowScheme != null;/);
+  assert.match(code, /snowScale=\{legendSnowScale\}/);
 });
 
 test("client: one RainViewer layer and one LibreWXR layer, each with its own url, key and credit", () => {
@@ -209,7 +281,7 @@ test("client: one RainViewer layer and one LibreWXR layer, each with its own url
   assert.equal(tags.length, 2, "expected the RainViewer and the LibreWXR <RadarTileLayer> elements");
   const [rain, libre] = tags;
   assert.equal(propText(rain, "url"), "rainViewerTileUrl(path)");
-  assert.equal(propText(libre, "url"), "libreWxrTileUrl(path)");
+  assert.equal(propText(libre, "url"), "libreWxrTileUrl(path, radarSnowScheme)");
   assert.equal(propText(libre, "attribution"), "LIBREWXR_ATTRIBUTION");
   // A switch of source must build new Leaflet layers, not retarget the
   // other source's: react-leaflet does not move a layer's attribution.
@@ -286,4 +358,46 @@ test("client: the legend's scale has LibreWXR's own six colours", () => {
   // The palette follows the source the map DRAWS, not the setting: while
   // RainViewer stands in for LibreWXR the legend shows RainViewer's colours.
   assert.match(masked(MAP_FILE), /data-radar-palette=\{drawnSource === "librewxr" \? "librewxr" : undefined\}/);
+});
+
+test("client: the legend has a snow bar in the snow scheme's own colours, shown only while the tiles are drawn in it", () => {
+  // The snow ramp of LibreWXR's "Universal Blue: Enhanced Snow", its six
+  // 5 dBZ steps from 10 to 35 dBZ (the range snow echoes take), read from
+  // src/librewxr/colors/color_table.csv on its `main` on 2026-12-28. Not
+  // the rain bar's levels: at 49 and 59 dBZ the ramp's colours are ones
+  // snow never reaches, and they vanish on the night cards. Its rain rows
+  // equal scheme 2's, so the six rain tokens above hold for it too.
+  const css = fs.readFileSync(MAP_CSS, "utf8");
+  const block = /\.map-wrapper\[data-radar-palette="librewxr"\]\s*\{([^}]*)\}/.exec(css);
+  assert.ok(block);
+  const tokens = Object.fromEntries(
+    [...block[1].matchAll(/(--rc-snow-\d):\s*(#[0-9a-f]{6});/g)].map((m) => [m[1], m[2]]),
+  );
+  assert.deepEqual(tokens, {
+    "--rc-snow-1": "#c9b8ff",
+    "--rc-snow-2": "#b39dff",
+    "--rc-snow-3": "#9d82fb",
+    "--rc-snow-4": "#8a69f0",
+    "--rc-snow-5": "#7a50e0",
+    "--rc-snow-6": "#6b3acd",
+  });
+  const plain = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  for (let i = 1; i <= 6; i += 1) {
+    assert.match(plain, new RegExp(`\\.precip-scale-snow \\.t${i} \\{ background: var\\(--rc-snow-${i}\\); \\}`));
+  }
+  // Declared after the rain bar's rules: equal specificity, the later wins.
+  assert.ok(plain.indexOf(".precip-scale-snow .t1") > plain.indexOf(".precip-scale .t6"));
+
+  const legend = masked(LEGEND_FILE);
+  // One conditional: the two named bars with it, the one unnamed bar without.
+  assert.match(legend, /\{snowScale \? \(\s*<div className=\{styles\.precipRows\}>/);
+  assert.equal(legend.match(/<SnowScale \/>/g).length, 1, "the snow bar is in the sections only, not in the chip or the mobile strip");
+  assert.match(legend, /t\("radar\.legendRain"\)/);
+  assert.match(legend, /t\("radar\.legendSnow"\)/);
+  assert.match(legend, /snowScale: PropTypes\.bool,/);
+  for (const lang of ["en", "fr", "es"]) {
+    const { radar } = JSON.parse(fs.readFileSync(path.join(SRC, "i18n", "locales", `${lang}.json`), "utf8"));
+    assert.ok(radar.legendRain && radar.legendSnow, `${lang}: legendRain and legendSnow`);
+    assert.notEqual(radar.legendRain, radar.legendSnow);
+  }
 });

@@ -2383,7 +2383,10 @@ test("WeatherMap: under the overlay shell the map follows the shell's map state,
   // state (or of the presentation object) would give both a new element,
   // with equal props, at every view switch.
   assert.match(WEATHER_MAP_JS, /const legendChipMode = !shellActive && isSmallScreen && \(timelineShown \|\| chromeLayoutState === "mid"\);\s*const scrubberLive = shellOverlays \? shellOverlays\.scrubber : undefined;\s*const scrubberEngaged = shellOverlays \? timelineEngaged : undefined;\s*const scrubberEngage = shellOverlays \? shellEngageTimeline : undefined;\s*const scrubberOverlayRef = shellOverlays && shellElements \? shellElements\.overlayRef : undefined;/);
-  assert.match(WEATHER_MAP_JS, /<RadarLegend\s+dark=\{dark\}\s+chipMode=\{legendChipMode\}\s+shell=\{shellElements\}\s*\/>/);
+  // `snowScale` (the snow bar, LibreWXR's snow scheme) follows the frame
+  // list's scheme, which no view switch changes.
+  assert.match(WEATHER_MAP_JS, /const legendSnowScale = radarSnowScheme != null;/);
+  assert.match(WEATHER_MAP_JS, /<RadarLegend\s+dark=\{dark\}\s+chipMode=\{legendChipMode\}\s+shell=\{shellElements\}\s+snowScale=\{legendSnowScale\}\s*\/>/);
   assert.match(WEATHER_MAP_JS, /shellLive=\{scrubberLive\}\s*shellEngaged=\{scrubberEngaged\}\s*onShellEngage=\{scrubberEngage\}\s*overlayRef=\{scrubberOverlayRef\}/);
   // The scrubber stays mounted under the overlay shell wherever the legend is; its work
   // (playhead snap, the ±2 RainViewer frame window) follows the shell's

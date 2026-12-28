@@ -391,7 +391,9 @@
     "legendOpen": "Abrir la leyenda",
     "legendClose": "Cerrar",
     "legendRadii": "Radios de análisis",
-    "legendPrecip": "Precipitación"
+    "legendPrecip": "Precipitación",
+    "legendRain": "Lluvia",
+    "legendSnow": "Nieve"
   },
   "controls": {
     "resetMapPosition": "Recentrar el mapa en la posición inicial",
