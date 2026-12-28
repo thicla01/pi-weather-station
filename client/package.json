@@ -48,7 +48,7 @@
     "babel-plugin-react-compiler": "^1.0.0",
     "css-loader": "^7.1.5",
     "eslint": "^9.39.5",
-    "eslint-plugin-jsdoc": "^65.8.2",
+    "eslint-plugin-jsdoc": "^65.9.0",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-webpack-plugin": "^6.0.0",
@@ -59,7 +59,7 @@
     "postcss-loader": "^8.2.2",
     "postcss-preset-env": "^11.6.3",
     "style-loader": "^4.0.0",
-    "webpack": "^5.113.0",
+    "webpack": "^5.114.1",
     "webpack-cli": "^7.3.3"
   },
   "overrides": {
