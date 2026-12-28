@@ -391,7 +391,9 @@
     "legendOpen": "Open the legend",
     "legendClose": "Close",
     "legendRadii": "Analysis radii",
-    "legendPrecip": "Precipitation"
+    "legendPrecip": "Precipitation",
+    "legendRain": "Rain",
+    "legendSnow": "Snow"
   },
   "controls": {
     "resetMapPosition": "Recenter the map on the home position",

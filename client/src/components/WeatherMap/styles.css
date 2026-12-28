@@ -61,6 +61,28 @@
   --rc-tile-4: #ff7700; /* heavy, 42 dBZ */
   --rc-tile-5: #ff4400; /* very heavy, 49 dBZ */
   --rc-tile-6: #990000; /* extreme, 59 dBZ */
+  /* Snow ramp of LibreWXR's "Universal Blue: Enhanced Snow" scheme (its
+   * rain colours are scheme 2's, row for row, so the six tokens above
+   * hold for it too), read in the same file on LibreWXR's `main`
+   * (2026-12-28). The legend shows this bar only while the tiles are
+   * drawn in that scheme (RadarLegend `snowScale`).
+   * NOT at the dBZ of the six levels above: the ramp's six steps from 10
+   * to 35 dBZ, where most snow echoes are (on the tile measured on
+   * 2026-12-23, 68 % of the snow pixels were at 10-19 dBZ and a few
+   * above 45). At the rain levels the bar would end on the colours of 49
+   * and 59 dBZ, which snow hardly reaches and which all but vanish on
+   * the night cards: `#300660` has a contrast of 1.1 with the night
+   * surface, `#4d1899` 1.6; `#6b3acd` below has 2.6. So the two bars
+   * share their labels, not their dBZ: the snow bar's right end is 35
+   * dBZ, the rain bar's 59, and snow stronger than 35 dBZ is drawn
+   * darker than the last swatch. A choice, put to the maintainer with
+   * the change. */
+  --rc-snow-1: #c9b8ff; /* 10 dBZ */
+  --rc-snow-2: #b39dff; /* 15 dBZ */
+  --rc-snow-3: #9d82fb; /* 20 dBZ */
+  --rc-snow-4: #8a69f0; /* 25 dBZ */
+  --rc-snow-5: #7a50e0; /* 30 dBZ */
+  --rc-snow-6: #6b3acd; /* 35 dBZ */
 }
 
 :global(.ambientRoot[data-palette="dusk"]) .map-wrapper {
@@ -212,6 +234,36 @@
 .precip-scale .t4 { background: var(--rc-tile-4); }
 .precip-scale .t5 { background: var(--rc-tile-5); }
 .precip-scale .t6 { background: var(--rc-tile-6); }
+
+/* The snow bar (RadarLegend `snowScale`): same shape, the snow tokens.
+ * After the rules above on purpose: equal specificity, the later wins. */
+.precip-scale-snow .t1 { background: var(--rc-snow-1); }
+.precip-scale-snow .t2 { background: var(--rc-snow-2); }
+.precip-scale-snow .t3 { background: var(--rc-snow-3); }
+.precip-scale-snow .t4 { background: var(--rc-snow-4); }
+.precip-scale-snow .t5 { background: var(--rc-snow-5); }
+.precip-scale-snow .t6 { background: var(--rc-snow-6); }
+
+/* Two named bars ("Rain", "Snow") over one pair of labels: the names in
+ * a first column as wide as the longer one, the bars and the labels in
+ * the second. */
+.precip-rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  row-gap: 4px;
+  align-items: center;
+}
+
+.precip-rows .scale-labels {
+  grid-column: 2;
+}
+
+.precip-row-label {
+  font-size: calc(9px * var(--c-font-scale, 1));
+  letter-spacing: 0.08em;
+  color: var(--rc-ink-3);
+}
 
 .scale-labels {
   display: flex;

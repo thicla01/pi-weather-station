@@ -24,12 +24,12 @@ while the others stay on RainViewer. Localhost only, like the other controls of 
 | | RainViewer (default) | LibreWXR |
 |---|---|---|
 | Frame index | `api.rainviewer.com/public/weather-maps.json` | `api.librewxr.net/public/weather-maps.json` |
-| Tiles | `tilecache.rainviewer.com…/512/{z}/{x}/{y}/2/1_1.png` | `api.librewxr.net…/512/{z}/{x}/{y}/2/1_0.webp` |
-| Snow | in RainViewer's snow colours | in the rain colours (below) |
+| Tiles | `tilecache.rainviewer.com…/512/{z}/{x}/{y}/2/1_1.png` | `api.librewxr.net…/512/{z}/{x}/{y}/2/1_0.webp`, or `…/<n>/1_1.webp` once the instance offers the snow scheme |
+| Snow | in RainViewer's snow colours | in the rain colours, or in a violet ramp with its own bar in the legend once the instance offers it (below) |
 | Past frames | 13, 10 min apart | 12, 10 min apart |
 | Forecast (nowcast) frames | none since at least 2026-10-10 | 6, from +10 to +60 min |
 | Timeline's source chip | RainViewer | LibreWXR |
-| Legend's precipitation scale | RainViewer's colours | LibreWXR's colours (below) |
+| Legend's precipitation scale | RainViewer's colours | LibreWXR's colours (below), plus a snow bar while the snow scheme is drawn |
 | Map credit | RainViewer | LibreWXR (librewxr.net) |
 
 The forecast frames are the visible gain: the timeline's forecast zone, which has had nothing to
@@ -97,7 +97,12 @@ Consequences handled in the code:
   tile has six flat colours, one of them (`#0099cc`) absent from it. `OFF_PALETTE_REJECT_PIXELS`
   would refuse every frame. Measured on four tiles of one frame (Ottawa–Montréal sector).
 
-### Snow is drawn in the rain colours
+### Snow: in the rain colours, until the instance offers a ramp that reads on Streets
+
+On the public instance as it runs today (v1.2.0, read 2026-12-28) the layer draws snow in the rain
+colours, for the reasons this section gives. It switches by itself to a snow ramp of its own as
+soon as the instance offers one that reads on the default basemap: see "The violet ramp" at the
+end of the section.
 
 The tile options are `1_0` for LibreWXR (smoothed, snow in the rain colours), where the RainViewer
 layer asks for `1_1`. LibreWXR's snow colours for scheme 2 are a ramp of very pale blues (`#bfffff`
@@ -183,6 +188,59 @@ Kept as it is after the correction above: one rule for every basemap, so an inst
 or `light-v11` gives up a distinction its basemap could have shown. To revisit if the source comes
 to serve a snow ramp that reads on Streets: the layer would then ask for snow in its own colours
 again.
+
+**The violet ramp (2026-12-27): the layer takes it by itself once the instance serves it.** A
+scheme with such a ramp was proposed to LibreWXR from this project and merged there on 2026-12-27
+(its PR 78): **"Universal Blue: Enhanced Snow"**. Its rain colours are scheme 2's, row for row;
+its snow is a violet ramp, a hue Streets does not use:
+
+| dBZ | 10 | 15 | 20 | 25 | 30 | 35 | 40 | 45 |
+|---|---|---|---|---|---|---|---|---|
+| Enhanced Snow | `#c9b8ff` | `#b39dff` | `#9d82fb` | `#8a69f0` | `#7a50e0` | `#6b3acd` | `#5c27b5` | `#4d1899` |
+
+How the map uses it:
+
+- **Offered or not: the index says.** A LibreWXR index lists the schemes its instance serves, as
+  `radar.colorSchemes: [{ id, name }]`. At each read of the index (page load, then every 10
+  minutes) the page looks for that exact name. Listed: the tiles are asked as `<id>/1_1` (the
+  scheme, snow in its own colours). Not listed: `2/1_0`, as before. The maintainer's rule stays
+  one treatment for every basemap; this is the revisit the decision above announced, approved on
+  2026-12-27 for the day the instance serves the scheme.
+- **By name, never by number.** An instance numbers its schemes itself (15 on LibreWXR's `main`),
+  and a number it does not know is not refused: it draws scheme 7's colours with no error, which
+  the legend would not match. The number is taken from the index, and only a whole number from 0
+  to 254 is accepted (it goes into a URL; 255 is the raw mode).
+- **The legend gains a snow bar** while the tiles are in that scheme: the precipitation section
+  names its bar "Rain" and adds a "Snow" bar under it, the ramp's six steps from 10 to 35 dBZ
+  (where most snow echoes are), under the same "Light … Extreme" labels. Not at the rain bar's six
+  levels: at 49 and 59 dBZ the ramp's colours are ones snow hardly reaches, and they all but
+  vanish on the night cards (contrast 1.6 and 1.1 with the card). So the two bars share their
+  labels, not their dBZ: the snow bar ends at 35 dBZ, the rain bar at 59, and snow stronger than
+  35 dBZ is drawn darker than the last swatch. A choice, put to the maintainer with the change.
+  The chip and the mobile strip keep the one bar.
+- **No deployment in between.** The day the public instance is updated, every map set to LibreWXR
+  switches at its next read of the index, 10 minutes later at most, kiosks included. If an index
+  stops listing the scheme (a rollback), the map goes back to the rain colours the same way. At
+  the switch the layers on screen reload once (their tile URLs change): about a second without
+  radar, seen in the test below.
+
+State on 2026-12-28: the public instance came back from its outage on v1.2.0, with 15 schemes
+(ids 0 to 14); the new one is merged on `main` and not deployed. Checked against the real index
+with one entry added (the name, under number 6, a scheme the instance serves today, so the tiles
+were real and the number provably the index's):
+
+- the switch in the middle of a session, with a new frame arriving in the same read: the layer on
+  screen and the new frame's layer both take the new URL, the refresh hold ends, and no layer is
+  left on the old URL. The layer on screen reloads too: about a second without radar the first
+  time (tiles not in the browser's cache), not visible when they were;
+- the way back when the entry is removed: tiles on `2/1_0` again, one unnamed bar in the legend;
+- the legend's card at 1280×800 (day), at 1024×600 on the stacked rail (dusk) and at 800×480 under
+  the overlay shell (day), and its detail sheet at 800×480 (dusk).
+
+**Not checked: the scheme's real colours in the app** (no instance serves them yet; the violet
+ramp was seen on a kiosk on 2026-12-23 through a preview that recoloured tiles on the device), the
+nightRed palette (the bar's colours are the same in every palette; judged there by contrast
+figures), Firefox, a Pi.
 
 ### Not every pixel is radar
 
@@ -331,10 +389,16 @@ RainViewer's index at each refresh (the rule needs both), 10 s at most. And an i
 comes back and fails again at once leaves the map without radar for the minute before the retry:
 the page has read its index by then, so two failures are needed.
 
-**How far behind LibreWXR normally runs is not known.** The 30-minute and 20-minute limits were
-chosen from the 10-minute frame spacing, with the instance down. If its newest frame is usually
-20 to 30 minutes behind RainViewer's, a kiosk set to it would stay on RainViewer, or go back and
-forth. To compare on the two live indexes once the instance is back, before a fleet relies on it.
+**LibreWXR's newest frame against RainViewer's, measured once the instance was back.** The
+30-minute and 20-minute limits were chosen from the 10-minute frame spacing, with the instance
+down. On 2026-12-28, from 05:52 to 06:12 UTC, 26 reads of the two live indexes. Both name their frames
+on the same 10-minute marks. In 19 reads the two newest observed frames carried the same time. In
+the 7 others, all within about a minute, LibreWXR was one frame (10 minutes) behind: RainViewer
+published its 06:10 frame around 06:10:40, LibreWXR around 06:11:45. (For the 06:00 frame, both
+had it at 06:01:25 and neither at 06:00:30.) So the lag is zero, or one frame for about a minute
+after a publication, against limits of 30 and 20 minutes. Twenty minutes, right after the
+instance restarted (15 minutes of uptime at the first read): not a long-run figure. A page set to
+LibreWXR, loaded then, drew LibreWXR with no stand-in.
 
 **How it was checked.** On the outage of 2026-12-27, in Chromium on a Mac: the switch to
 RainViewer at page load and the Settings note; the chip at 1280×800, 1024×600, 800×600 and
@@ -343,8 +407,9 @@ outage was a network error, not a status: Cloudflare's 530 page carries no CORS 
 simulated index (RainViewer's frame times handed to the page in place of LibreWXR's): the return;
 the two failures with their retry, seen 60 s after the first at the real cadence; a frozen index
 (40 minutes behind), which also showed a defect fixed before release — a tap on the LibreWXR
-option already selected left the frozen frames on screen with no warning. Not checked: a real
-return of the instance, the limits against its real lag (above), Firefox, a Pi.
+option already selected left the frozen frames on screen with no warning. Not checked: a page
+standing in at the moment the instance came back (it returned between two sessions), Firefox, a
+Pi.
 
 ### Credits
 
@@ -362,9 +427,13 @@ other national services), and the full list with each agency's terms is on
 - `client/src/ui/radarSources.js` — the setting's values, which of them are frame sources, each
   one's index URL and name, and the parsing of an index (`framesFromIndex` drops an entry whose
   path does not start with `/`: the path is appended to a fixed host, and such a path could move
-  the tile URL to another host). The index's own `host` field is not followed.
-- `WeatherMap/index.js` — `libreWxrTileUrl` and `LIBREWXR_ATTRIBUTION` next to RainViewer's, and a
-  second `<RadarTileLayer>` element with its own key. The frame list is kept with the source it
+  the tile URL to another host; `snowSchemeFromIndex` gives the number under which the index
+  offers the snow scheme, by its name, or null). The index's own `host` field is not followed.
+- `WeatherMap/index.js` — `libreWxrTileUrl` (two forms, on the snow scheme's number) and
+  `LIBREWXR_ATTRIBUTION` next to RainViewer's, and a second `<RadarTileLayer>` element with its
+  own key. The snow scheme's number is stored with the frame list it came with (`getFrameIndex`,
+  `radarSnowScheme`), so it is gone with the list at a switch of source or a stand-in; the
+  legend's snow bar follows it (`RadarLegend` `snowScale`, the `--rc-snow-*` tokens). The frame list is kept with the source it
   came from: after a switch between RainViewer and LibreWXR the map has no frame list until the
   new index arrives, so no layer asks one host for the other's frame paths, a refresh hold cannot
   span two sources, and the playhead goes back to "now" (the two lists have different lengths).

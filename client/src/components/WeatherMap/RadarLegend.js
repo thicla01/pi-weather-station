@@ -57,6 +57,26 @@ const PrecipScale = () => (
 );
 
 /**
+ * Six-segment snow colour bar: the snow ramp of the scheme the tiles are
+ * drawn in, from 10 to 35 dBZ, where most snow echoes are (one segment
+ * per 5 dBZ step of the scheme: the `--rc-snow-*` tokens, styles.css),
+ * not at the rain bar's six levels; stronger snow is drawn darker than
+ * the last segment. Light to strong, left to right, under the same two
+ * labels. Rendered only while that scheme is on the map
+ * (`snowScale`), in the card and the detail sheet: the chip and the
+ * mobile strip keep the one bar.
+ *
+ * @returns {JSX.Element} Scale bar
+ */
+const SnowScale = () => (
+  <span className={`${styles.precipScale} ${styles.precipScaleSnow}`} aria-hidden="true">
+    {TILE_SEGMENTS.map((seg) => (
+      <span key={seg} className={styles[seg]} />
+    ))}
+  </span>
+);
+
+/**
  * Radar map legend (v3.1 Phase 3, Claude Design v2.1). Three sections:
  * analysis radii (only when the analysis rings are enabled — unit- and
  * extended-radius-aware), the precipitation scale (the real 6-colour
@@ -95,11 +115,14 @@ const PrecipScale = () => (
  *
  * @param {object} props
  * @param {boolean} props.dark Dark-palette variant
+ * @param {boolean} [props.snowScale] The tiles draw snow in a ramp of its own (LibreWXR's
+ *   "Universal Blue: Enhanced Snow" scheme, WeatherMap `radarSnowScheme`): the precipitation
+ *   section then names its bar "Rain" and adds a "Snow" bar under it
  * @param {boolean} props.chipMode Render the compact chip instead of the card (short screens with the timeline bar on screen, or on the grid shell's MID pane, which a short screen shows only after a viewport crossing 540 px under a mounted LayoutPi — WeatherMap decides; under LayoutPi's overlay shell the shell's state picks the legend's form instead, at any height)
  * @param {{overlayRef: function(?Element): (function(): void|undefined), presentation: function(): {legend: string}, subscribe: function(function(): void): function(): void}} [props.shell] Overlay shell only: LayoutPi's shell registry (ui/shellElements.js): its `overlayRef` goes on the three `data-pi-overlay-el` elements, so LayoutPi's shell timing finds them without walking the DOM and the registry sets their `inert`; its presentation's `legend` names the live one ("chip" | "chipRaised" | "card" | "none"). Undefined everywhere else (one or the other, by `chipMode`)
  * @returns {JSX.Element} Legend overlay
  */
-const RadarLegend = ({ dark, chipMode, shell }) => {
+const RadarLegend = ({ dark, chipMode, shell, snowScale }) => {
   const { t } = useTranslation();
   const {
     showWeatherAlerts,
@@ -191,11 +214,28 @@ const RadarLegend = ({ dark, chipMode, shell }) => {
       ) : null}
       <div className={styles.legendSection}>
         <div className={styles.legendTitle}>{t("radar.legendPrecip")}</div>
-        <PrecipScale />
-        <div className={styles.scaleLabels}>
-          <span>{t("radar.light")}</span>
-          <span>{t("radar.extreme")}</span>
-        </div>
+        {snowScale ? (
+          /* Two named bars over one pair of labels. Without a snow ramp
+           * on the map the section keeps its one unnamed bar, as before. */
+          <div className={styles.precipRows}>
+            <span className={styles.precipRowLabel}>{t("radar.legendRain")}</span>
+            <PrecipScale />
+            <span className={styles.precipRowLabel}>{t("radar.legendSnow")}</span>
+            <SnowScale />
+            <div className={styles.scaleLabels}>
+              <span>{t("radar.light")}</span>
+              <span>{t("radar.extreme")}</span>
+            </div>
+          </div>
+        ) : (
+          <>
+            <PrecipScale />
+            <div className={styles.scaleLabels}>
+              <span>{t("radar.light")}</span>
+              <span>{t("radar.extreme")}</span>
+            </div>
+          </>
+        )}
       </div>
       {showWeatherAlerts ? (
         <div className={styles.legendSection}>
@@ -328,6 +368,7 @@ const RadarLegend = ({ dark, chipMode, shell }) => {
 RadarLegend.propTypes = {
   dark: PropTypes.bool,
   chipMode: PropTypes.bool,
+  snowScale: PropTypes.bool,
   shell: PropTypes.shape({
     overlayRef: PropTypes.func.isRequired,
     presentation: PropTypes.func.isRequired,

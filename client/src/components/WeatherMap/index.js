@@ -83,6 +83,7 @@ import {
   framesFromIndex,
   isFrameRadarSource,
   newestPastFrameMs,
+  snowSchemeFromIndex,
 } from "~/ui/radarSources";
 import {
   afterRadarIndexFailure,
@@ -245,34 +246,47 @@ const rainViewerTileUrl = (path) => `https://tilecache.rainviewer.com${path}/512
 /**
  * Tile URL template of one LibreWXR frame (librewxr.net: an open-source
  * server that speaks RainViewer's v2 tile contract; its public instance).
- * Same path shape, size and scheme number as the RainViewer template
- * above, as WebP (smaller than PNG; RainViewer's free tier is PNG only).
- * Scheme 2 is also named "Universal Blue" there, but its colours are
- * RainViewer's original table, in 5 dBZ steps, not the one RainViewer
- * serves today (rewritten since 2024): the legend takes its swatches
- * from it (`data-radar-palette`, styles.css), and the server's radar
- * analyzer never reads these tiles (docs/librewxr-radar.md).
- * Options `1_0`, not RainViewer's `1_1`: smoothed, with snow in the RAIN
- * colours. The snow colours are a ramp of very pale blues (`#bfffff` at
- * 10 dBZ to `#3f7fff` at 35) that all but vanish on the default light
- * basemap (streets-v12) at the radar's 70 % opacity: once composited
- * they are that map's own water colour. They read on light-v10 / v11
- * and on the dark styles; the rule is the same for every basemap
- * (maintainer, 2026-12-23). They are the same on both sources (same
- * value every 5 dBZ from 10 dBZ up); what differs is how much each one
- * calls snow. On 2026-12-23, with snow over Montréal, same frame and
- * tile: LibreWXR drew 99.8 % of its pixels as snow, RainViewer 46 %
- * (24 % as rain, 29 % in its pink mixed ramp). So RainViewer's map kept
- * a band one could read and LibreWXR's looked nearly empty, for echoes
- * up to 40 dBZ. In the rain colours they read like any echo, and they
- * are the colours the legend shows.
+ * Same path shape and size as the RainViewer template above, as WebP
+ * (smaller than PNG; RainViewer's free tier is PNG only). Two forms:
+ *
+ *  - `2/1_0`, when the instance does not offer the snow scheme: scheme 2,
+ *    smoothed, with snow in the RAIN colours. Scheme 2 is also named
+ *    "Universal Blue" there, but its colours are RainViewer's original
+ *    table, in 5 dBZ steps, not the one RainViewer serves today
+ *    (rewritten since 2024): the legend takes its swatches from it
+ *    (`data-radar-palette`, styles.css), and the server's radar analyzer
+ *    never reads these tiles (docs/librewxr-radar.md). Snow is not drawn
+ *    in scheme 2's own snow colours: they are a ramp of very pale blues
+ *    (`#bfffff` at 10 dBZ to `#3f7fff` at 35) that all but vanish on the
+ *    default light basemap (streets-v12) at the radar's 70 % opacity:
+ *    once composited they are that map's own water colour. They are the
+ *    same on both sources (same value every 5 dBZ from 10 dBZ up); what
+ *    differs is how much each one calls snow. On 2026-12-23, with snow
+ *    over Montréal, same frame and tile: LibreWXR drew 99.8 % of its
+ *    pixels as snow, RainViewer 46 % (24 % as rain, 29 % in its pink
+ *    mixed ramp). So LibreWXR's map looked nearly empty, for echoes up
+ *    to 40 dBZ.
+ *  - `<n>/1_1`, when the instance's index offers "Universal Blue:
+ *    Enhanced Snow" as scheme n (`snowSchemeFromIndex`,
+ *    ui/radarSources.js): the same rain colours (the two tables are
+ *    equal on every rain row), smoothed, with snow in that scheme's
+ *    violet ramp, which reads on Streets. The legend then shows a snow
+ *    scale (RadarLegend `snowScale`). The maintainer's rule: one
+ *    treatment for every basemap (2026-12-23), and the violet ramp as
+ *    soon as the instance serves it (2026-12-27).
+ *
+ * The number is the index's, never a constant: an instance answers a
+ * number it does not know with another scheme's colours, no error.
  * The host is fixed: the index's `host` field is not followed.
- * test/radarSources.test.js pins this template and the layer's geometry.
+ * test/radarSources.test.js pins both forms and the layer's geometry.
  *
  * @param {string} path - Frame path from the LibreWXR index (e.g. "/v2/radar/<unix time>").
+ * @param {?number} snowScheme - Number of the snow scheme the index offers, or null.
  * @returns {string} Leaflet tile URL template.
  */
-const libreWxrTileUrl = (path) => `https://api.librewxr.net${path}/512/{z}/{x}/{y}/2/1_0.webp`;
+const libreWxrTileUrl = (path, snowScheme) => (snowScheme == null
+  ? `https://api.librewxr.net${path}/512/{z}/{x}/{y}/2/1_0.webp`
+  : `https://api.librewxr.net${path}/512/{z}/{x}/{y}/${snowScheme}/1_1.webp`);
 
 // LibreWXR's credit (its terms of use ask for one, librewxr.net/terms,
 // section 3): the name and, since it can't be a link, the address. Plain
@@ -1333,6 +1347,13 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
   const mapTimestamps = radarFrameIndex && radarFrameIndex.source === radarIndexSource
     ? radarFrameIndex.frames
     : null;
+  // Number of the snow scheme the drawn source's index offered with that
+  // list (LibreWXR's "Universal Blue: Enhanced Snow"), or null: the tile
+  // URL and the legend's snow scale follow it. A plain read on purpose,
+  // not a helper call (see `drawnSource` above).
+  const radarSnowScheme = radarFrameIndex && radarFrameIndex.source === radarIndexSource
+    ? radarFrameIndex.snowScheme
+    : null;
   // True when the most recent frame-list refresh failed —
   // drives the timeline's source chip into its degraded (warn) state
   // so a stale frame window is never a silent failure (Phase 3 design:
@@ -1468,17 +1489,21 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
             if (!cancelled) analyzerNewestMsRef.current = null;
           },
         );
-      getMapTimestamps(radarIndexSource)
-        .then((frames) => ({ frames }), (err) => ({ err }))
+      getFrameIndex(radarIndexSource)
+        .then((index) => index, (err) => ({ err }))
         .then((own) => (analyzerRead ? analyzerRead.then(() => own) : own))
-        .then(({ frames, err }) => {
+        .then(({ frames, snowScheme, err }) => {
           if (cancelled) return;
           const newestMs = frames ? newestPastFrameMs(frames) : null;
           // A watched source's answer without one observed frame is a
           // failed read; any other source keeps the list it sent, as before.
           const usable = Boolean(frames) && (!radarWatched || newestMs != null);
           if (usable) {
-            setRadarFrameIndex({ source: radarIndexSource, frames });
+            // The snow scheme travels with the list it came with: it is
+            // gone with it at a switch of source or a stand-in, and a
+            // refresh whose index no longer offers it puts the layer back
+            // on the rain colours.
+            setRadarFrameIndex({ source: radarIndexSource, frames, snowScheme });
             setTimestampsStale(false);
             if (radarIndexSource === ANALYZER_RADAR_SOURCE) noteAnalyzerFrames(frames);
           } else {
@@ -2008,6 +2033,11 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
       : (radarTimelineVisible && !isPiMaxView(chromeLayoutState)));
   const scrubberMounted = shellActive ? timelineAvailable : timelineShown;
   const legendShown = Boolean(mapTimestamps) && radarFrameSource && !hideRadarLegend;
+  // The legend's snow bar: only while the tiles are drawn in a scheme that
+  // has a snow ramp of its own (`radarSnowScheme`). A value of its own for
+  // the same reason as the props below; it changes with a frame list,
+  // never with a view switch.
+  const legendSnowScale = radarSnowScheme != null;
   // The legend's and the scrubber's props, each a value of its own here (for
   // the overlay shell): the React Compiler memoizes an element on what its
   // JSX reads, so these expressions inline would make both elements depend
@@ -2311,7 +2341,7 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
           <RadarTileLayer
             key={`librewxr-slot-${slot}${forecastPaths.has(path) ? "-forecast" : ""}`}
             attribution={LIBREWXR_ATTRIBUTION}
-            url={libreWxrTileUrl(path)}
+            url={libreWxrTileUrl(path, radarSnowScheme)}
             opacity={path === (radarHold ?? mapTimestamp.path)
               ? (dark ? radarOpacityDark : radarOpacityLight)
               : 0}
@@ -2532,6 +2562,7 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
           dark={dark}
           chipMode={legendChipMode}
           shell={shellElements}
+          snowScale={legendSnowScale}
         />
       )}
       {scrubberMounted && (
@@ -2594,7 +2625,23 @@ const FRAME_INDEX_TIMEOUT_MS = 10_000;
  * @returns {Promise<Array<{time: number, path: string, kind: "past"|"nowcast"}>>} Combined past + nowcast frames in time order.
  */
 function getMapTimestamps(source) {
-  return axios.get(frameIndexUrl(source), { timeout: FRAME_INDEX_TIMEOUT_MS }).then((res) => framesFromIndex(res.data));
+  return getFrameIndex(source).then((index) => index.frames);
+}
+
+/**
+ * Fetches a frame source's index and returns what the map draws from it:
+ * the frames (as `getMapTimestamps`) and the number of the source's snow
+ * scheme when the index offers it (LibreWXR; ui/radarSources.js
+ * `snowSchemeFromIndex`).
+ *
+ * @param {string} source - Frame source ("rainviewer" or "librewxr").
+ * @returns {Promise<{frames: Array<{time: number, path: string, kind: "past"|"nowcast"}>, snowScheme: ?number}>} The frames and the snow scheme number (null: none offered).
+ */
+function getFrameIndex(source) {
+  return axios.get(frameIndexUrl(source), { timeout: FRAME_INDEX_TIMEOUT_MS }).then((res) => ({
+    frames: framesFromIndex(res.data),
+    snowScheme: snowSchemeFromIndex(source, res.data),
+  }));
 }
 
 export default WeatherMap;

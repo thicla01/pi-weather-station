@@ -4,7 +4,7 @@
      Regenerate with: node tools/gen-localization-glossary.js
      Validation marks (☑) in the first column are carried forward while a row's wording is unchanged. -->
 
-**Generated** by `tools/gen-localization-glossary.js` on 2026-12-27. Re-run it after
+**Generated** by `tools/gen-localization-glossary.js` on 2026-12-28. Re-run it after
 touching a locale file or an inline `lbl()` string — every row below is derived, so a
 hand edit will be overwritten. The one exception is the **Validé** column: it is human
 review state, and the generator carries each `☑` forward only while the row still shows
@@ -20,7 +20,7 @@ Replace `☐` with `☑` when a native speaker has confirmed the FR and ES wordi
 
 | Source | Rows | Notes |
 |---|---|---|
-| `client/src/i18n/locales/{en,fr,es}.json` | 416 translated + 21 identical | Every kiosk-visible surface. 437 leaf keys total. |
+| `client/src/i18n/locales/{en,fr,es}.json` | 418 translated + 21 identical | Every kiosk-visible surface. 439 leaf keys total. |
 | `client/src/components/ambient/SettingsPanel/index.js` | 118 (+5 non-literal, not listed) | Settings overlay — the user-facing configuration surface. |
 | `client/src/components/ambient/DebugPanel/index.js` | 81 | Debug overlay — localhost-only, reached from a desktop browser or an SSH tunnel. |
 
@@ -445,6 +445,8 @@ reported here as a gap table, so an empty check means the three files are aligne
 | ☐ | Open the legend | Ouvrir la légende | Abrir la leyenda | `radar.legendOpen` |
 | ☐ | Precipitation | Précipitations | Precipitación | `radar.legendPrecip` |
 | ☐ | Analysis radii | Rayons d'analyse | Radios de análisis | `radar.legendRadii` |
+| ☐ | Rain | Pluie | Lluvia | `radar.legendRain` |
+| ☐ | Snow | Neige | Nieve | `radar.legendSnow` |
 | ☐ | Legend | Légende | Leyenda | `radar.legendTitle` |
 | ☐ | Light | Léger | Ligero | `radar.light` |
 | ☐ | {{count}} alerts here | {{count}} alertes ici | {{count}} alertas aquí | `radar.nearbyHere` |
