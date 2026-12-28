@@ -35,6 +35,11 @@ In scope:
 - A remote user with `ALLOW_REMOTE=true` access tries to inflate the
   Anthropic API bill by toggling AI radar settings (see "Cost-related
   controls" below)
+- A web page of another site, open in a browser on the Pi (or on a desktop
+  that reaches the Pi through an SSH tunnel), tries to drive the
+  localhost-only routes: the server refuses a request the browser marks as
+  coming from another site, even from `127.0.0.1` (application-level, no
+  script step; see `server/localGate.js`). DNS rebinding is not covered
 
 Out of scope (by design — see the "If you need more" section):
 
@@ -237,7 +242,7 @@ bill against their API key**.
   peers combined, and `MAX_CLAUDE_CALLS_PER_MIN_PER_PEER` (4) for any one
   socket peer. Over either, the endpoint answers 429 without calling
   Anthropic. The ceiling is per process and in memory. The local kiosk
-  (`req.isLocal`, from the socket peer) is exempt, so a remote flood can't
+  (`req.isLocal`: a loopback socket peer whose request is not marked by the browser as coming from another site) is exempt, so a remote flood can't
   starve its own refresh. The summary cache can't give this guarantee,
   because its key can be jittered. Dollar bound, worst case (every call a
   ~4.2K-token stormy extended-radius prompt, as measured live, that fills

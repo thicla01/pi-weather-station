@@ -128,6 +128,7 @@ const { remoteLimiterOptions, REMOTE_READ_LIMIT_MAX, GATE_LIMIT_MAX } = require(
 const { securityHeaders } = require("./securityHeaders");
 const { terminalErrorHandler } = require("./errorHandler");
 const { createSingleFlightGuard, createPerPeerConcurrencyGuard } = require("./singleFlight");
+const { createLocalGates } = require("./localGate");
 
 const DIST_DIR = "/../client/dist";
 const PORT = 8080;
@@ -587,26 +588,24 @@ const socketIsLocal = (req) => isLocalhostIp(req.socket?.remoteAddress);
 // reverse proxy every peer would read 127.0.0.1 — see the socketIsLocal
 // caveat above; no such deployment exists in the fleet today.) Neither of
 // these gates access — that's socketIsLocal's job.
+//
+// A loopback peer is not enough to be "local": a page of ANOTHER SITE, open
+// in a browser on this machine (or on a desktop tunnelled to `localhost`),
+// connects from 127.0.0.1 like the kiosk's own page. `isLocalRequest` adds
+// the browser's own word on where a request comes from (`Sec-Fetch-Site`,
+// else `Origin` against `Host`) — see server/localGate.js. It is the one
+// locality test of the server: `req.isLocal`, the two gates below and the
+// remote limiters all ask it. A request of another site sent from this
+// machine is thus treated like a remote one (masked /settings, gates
+// refused, counted by the limiters), but not listed among the remote
+// clients: its peer is this machine.
+const { isLocalRequest, localhostOnly, debugLocalhostOnly } = createLocalGates({ socketIsLocal, logSecurityEvent });
+
 app.use((req, res, next) => {
-  req.isLocal = socketIsLocal(req);
-  if (!req.isLocal) recordClient(req.socket?.remoteAddress);
+  req.isLocal = isLocalRequest(req);
+  if (!socketIsLocal(req)) recordClient(req.socket?.remoteAddress);
   next();
 });
-
-const localhostOnly = (req, res, next) => {
-  if (!socketIsLocal(req)) {
-    logSecurityEvent(req.socket?.remoteAddress || req.ip, req.method, req.originalUrl);
-    return res.status(403).json("Settings can only be modified from the Pi itself.").end();
-  }
-  next();
-};
-
-const debugLocalhostOnly = (req, res, next) => {
-  if (!socketIsLocal(req)) {
-    return res.status(403).json("Debug endpoint is only accessible from the Pi itself.").end();
-  }
-  next();
-};
 
 // Remote peers only; the local peer is never counted (see remoteLimiter.js
 // for why, and for why these are two counters).
@@ -617,8 +616,12 @@ const debugLocalhostOnly = (req, res, next) => {
 //     whatever happens; the limiter bounds how many refusals (and
 //     `[security] BLOCKED` log lines) one peer can cause.
 //     test/remoteLimiter.test.js fails when a gated route lacks it.
-const remoteReadLimiter = rateLimit(remoteLimiterOptions(socketIsLocal, REMOTE_READ_LIMIT_MAX));
-const gateLimiter = rateLimit(remoteLimiterOptions(socketIsLocal, GATE_LIMIT_MAX));
+// Their locality test is `isLocalRequest`, not the bare socket peer: the
+// requests of another site sent from this machine are counted too (they are
+// refused at the gates like remote ones, and each refusal is a log line),
+// while the kiosk's own page stays exempt.
+const remoteReadLimiter = rateLimit(remoteLimiterOptions(isLocalRequest, REMOTE_READ_LIMIT_MAX));
+const gateLimiter = rateLimit(remoteLimiterOptions(isLocalRequest, GATE_LIMIT_MAX));
 
 // Open the URL in the default browser only in interactive dev mode (npm
 // start in a terminal). In a kiosk service environment, this would launch

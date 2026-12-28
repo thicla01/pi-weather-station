@@ -248,6 +248,11 @@ server/index.js  ─── entry point, routes, middleware, HTTPS server
     ├── rateLimitKey.js      Rate-limit bucket key derived from the TCP
     │                        socket peer — never req.ip / X-Forwarded-For.
     │
+    ├── localGate.js         The server's locality test and its two gates
+    │                        (localhostOnly, debugLocalhostOnly): a loopback
+    │                        socket peer AND not a request a browser marks as
+    │                        coming from another site.
+    │
     ├── remoteLimiter.js     Options of the two limiters that count remote
     │                        peers only (local peer exempt): one on GET
     │                        /settings + /api/cert.pem (120/min), one before
@@ -300,7 +305,10 @@ responseTimerMiddleware   ← records latency for every non-static route, by rou
 trust proxy = 1           ← only when ALLOW_REMOTE (affects req.ip, which no gate reads)
 req.isLocal assignment    ← true if the SOCKET PEER (req.socket.remoteAddress) is
                             127.0.0.1 / ::1 / ::ffff:127.0.0.1 — never req.ip, which
-                            honours X-Forwarded-For under trust proxy
+                            honours X-Forwarded-For under trust proxy — AND the
+                            browser does not mark the request as coming from another
+                            site (Sec-Fetch-Site, else Origin against Host; see
+                            server/localGate.js)
   └── recordClient(socket peer) ← logs remote peers (non-local only)
 ```
 

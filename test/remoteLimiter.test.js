@@ -235,15 +235,22 @@ const INDEX_SOURCE = fs.readFileSync(path.join(__dirname, "..", "server", "index
 const ROUTE_LINES = INDEX_SOURCE.split("\n").filter((line) => /^app\.(get|post|put|patch|delete|all)\(/.test(line));
 const GATE = /\b(localhostOnly|debugLocalhostOnly)\b/;
 
-test("server/index.js builds each limiter around its socket-peer locality test, with its own limit", () => {
+test("server/index.js builds each limiter around the server's locality test, with its own limit", () => {
+  // `isLocalRequest` (server/localGate.js): a loopback socket peer AND not a
+  // request of another site. The limiters and the gates ask the same test, so
+  // what a gate refuses is what the limiter before it counts.
   const expected = {
-    remoteReadLimiter: "rateLimit(remoteLimiterOptions(socketIsLocal, REMOTE_READ_LIMIT_MAX))",
-    gateLimiter: "rateLimit(remoteLimiterOptions(socketIsLocal, GATE_LIMIT_MAX))",
+    remoteReadLimiter: "rateLimit(remoteLimiterOptions(isLocalRequest, REMOTE_READ_LIMIT_MAX))",
+    gateLimiter: "rateLimit(remoteLimiterOptions(isLocalRequest, GATE_LIMIT_MAX))",
   };
   for (const [name, call] of Object.entries(expected)) {
     assert.ok(INDEX_SOURCE.includes(`const ${name} = ${call};`), `${name} is not built as ${call}`);
   }
   assert.match(INDEX_SOURCE, /^const socketIsLocal = \(req\) => isLocalhostIp\(req\.socket\?\.remoteAddress\);$/m);
+  assert.match(
+    INDEX_SOURCE,
+    /^const \{ isLocalRequest, localhostOnly, debugLocalhostOnly \} = createLocalGates\(\{ socketIsLocal, logSecurityEvent \}\);$/m,
+  );
 });
 
 test("every gated route has gateLimiter right before its gate", () => {
@@ -259,9 +266,13 @@ test("every gated route has gateLimiter right before its gate", () => {
 
 test("no gate is passed to a route anywhere else in the file", () => {
   // A route written over several lines would escape the line-by-line check
-  // above: count every use of a gate as an argument instead.
-  const uses = INDEX_SOURCE.match(/\b(localhostOnly|debugLocalhostOnly),/g) || [];
-  const limited = INDEX_SOURCE.match(/\bgateLimiter, (localhostOnly|debugLocalhostOnly),/g) || [];
+  // above: count every use of a gate as an argument instead. The line that
+  // builds the gates (`createLocalGates`) names them too and is not a route.
+  const built = /^const \{ isLocalRequest, localhostOnly, debugLocalhostOnly \} = createLocalGates\(.*$/m;
+  assert.match(INDEX_SOURCE, built);
+  const routes = INDEX_SOURCE.replace(built, "");
+  const uses = routes.match(/\b(localhostOnly|debugLocalhostOnly),/g) || [];
+  const limited = routes.match(/\bgateLimiter, (localhostOnly|debugLocalhostOnly),/g) || [];
   assert.ok(uses.length >= 16);
   assert.equal(limited.length, uses.length, "a gate is used as a route argument without gateLimiter before it");
 });
