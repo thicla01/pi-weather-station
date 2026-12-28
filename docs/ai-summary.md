@@ -346,6 +346,26 @@ function buildClaudeRequest(prompt, hasRadar) {
   or is cut, a server that never answers, the key forms) and the ten
   played through the real handler give the same results as with 1.17.0;
   a reply cut on the way is still sent again once.
+- **SDK 1.23.0 (since 2026-12-28, 1.20.0 → 1.23.0).** A key that a header
+  refuses no longer shows in the error (a change of SDK 1.21.0). When the
+  stored key holds a line break or a carriage return inside it (a
+  hand-edited `settings.json`, for example; the trim only takes the two
+  ends), the call fails before any request leaves, as it did, and the
+  comment recorded for the service is now the SDK's own: ``The value of
+  the `Authorization` header contains a line break or another invalid
+  character``. With 1.20.0 the comment was the runtime's message, which
+  quotes the header value (`Headers.append: "Bearer <key>" is an invalid
+  header value.`): such a key was written to `server.log` on the
+  `[service]` line and, from the second failure in a row, returned in the
+  `issues` of `GET /api/health`, to a remote client as well (that route
+  redacts addresses, nothing else). Measured with a fake key against the
+  same local fake server, under Node 22 and Node 24, and through the real
+  `healthCtrl` for the last point; nothing says a real key ever took that
+  path. The other 33 scenarios of the harness (the request
+  apart from the SDK version in two headers, the replies, errors 400 to
+  529, a connection that fails or is cut, a body that stalls, a server
+  that never answers, the other key forms) give the same results as with
+  1.20.0.
 
 **Reading the reply.** `classifyClaudeReply()` reads the content blocks by
 `type`, never by position: a Haiku 5.5 reply can open with `thinking`
