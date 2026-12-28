@@ -8,6 +8,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- **A map set to LibreWXR draws RainViewer while LibreWXR is out, and goes back by itself.**
+  LibreWXR's public instance is a volunteer's server; on 2026-12-27 it answered 530 for hours, and
+  a kiosk set to it kept its last frames under a warning chip, or drew no radar at all when its
+  page had loaded during the outage. The map now switches to RainViewer when LibreWXR's frame
+  index can't be read twice in a row (the second read is a retry one minute later; once is enough
+  for a page that never read it), or when its newest frame is more than 30 minutes older than
+  RainViewer's. The timeline's source chip then turns to its warn tone and reads "RainViewer ·
+  LibreWXR unavailable" on the wide layout, "RainViewer (fallback)" on the 7" and 10.1" kiosks
+  (their bar has no room for both names), and Settings → Radar source says the same under the
+  option, which stays selected: the setting is not changed. The page asks LibreWXR again every 10
+  minutes and returns to it on the first fresh answer. Not covered: an instance whose index
+  answers while its tiles fail. Not known yet: how far behind RainViewer the instance normally
+  runs (it was down), which the 30-minute limit depends on. Both index reads now have a 10 s
+  timeout. Rule in
+  `client/src/ui/radarFallback.js`, tests in `test/radarFallback.test.js`; details in
+  `docs/librewxr-radar.md`.
 - **LibreWXR as a radar source for the map (opt-in, per device).** Settings → Configuration & API
   keys → Location & hardware → Radar source gains a third choice next to RainViewer (still the
   default) and ECCC: [LibreWXR](https://librewxr.net/), an open-source radar server that speaks

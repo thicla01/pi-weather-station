@@ -379,6 +379,9 @@
       "frameCounts": "{{past}} trames passées · {{future}} prévisions",
       "framesPastOnly": "{{past}} trames passées",
       "sourceStale": "Liste des trames périmée — le dernier rafraîchissement a échoué",
+      "standIn": "{{name}} · {{source}} indisponible",
+      "standInShort": "{{name}} (repli)",
+      "standInTitle": "{{source}} est indisponible : la carte affiche {{name}} en attendant son retour",
       "forecastChipShort": "Prév. {{off}}",
       "frameCountsShort": "{{past}} + {{future}} trames"
     },

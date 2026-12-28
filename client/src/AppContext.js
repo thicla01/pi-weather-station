@@ -719,6 +719,12 @@ function AppStateProvider({ children }) {
   // stale radar (it falls back to "Radar unavailable" instead). null = the
   // frame list hasn't loaded yet (or carried no past frame).
   const [radarFrameTs, setRadarFrameTs] = useState(null);
+  // Stand-in state of the map's radar source (ui/radarFallback.js): while
+  // LibreWXR is out, WeatherMap draws RainViewer instead and records it
+  // here, the setting itself untouched. Held here and not in WeatherMap
+  // because the Settings panel says so under "Radar source". null = nothing
+  // watched yet.
+  const [radarFallback, setRadarFallback] = useState(null);
   // Per-direction vectors surfaced from /api/radar-risk for the optional
   // arrow overlay on the map. Each entry: { direction, peakDistance,
   // peakIntensity, magnitude, trend, confidence }. Stable directions are
@@ -1122,6 +1128,9 @@ function AppStateProvider({ children }) {
   const saveRadarSource = useCallback((newVal) => {
     if (!RADAR_SOURCE_VALUES.includes(newVal)) return;
     setRadarSource(newVal);
+    // A stand-in belongs to the watch that found the source out: a choice
+    // made now starts from the source itself (ui/radarFallback.js).
+    setRadarFallback(null);
     window.localStorage.setItem(RADAR_SOURCE_STORAGE_KEY, newVal);
   }, []);
 
@@ -2589,6 +2598,7 @@ function AppStateProvider({ children }) {
     setInnerDirectionVectors,
     setOuterDirectionVectors,
     setRadarFrameTs,
+    setRadarFallback,
     toggleDirectionArrows,
     toggleWeatherAlerts,
     setAlertRadiusKmLive,
@@ -2675,6 +2685,7 @@ function AppStateProvider({ children }) {
     setInnerDirectionVectors,
     setOuterDirectionVectors,
     setRadarFrameTs,
+    setRadarFallback,
     toggleDirectionArrows,
     toggleWeatherAlerts,
     setAlertRadiusKmLive,
@@ -2994,6 +3005,7 @@ function AppStateProvider({ children }) {
     innerDirectionVectors,
     outerDirectionVectors,
     radarFrameTs,
+    radarFallback,
     currentMapZoom,
     zoomToLevel,
   }), [
@@ -3008,6 +3020,7 @@ function AppStateProvider({ children }) {
     innerDirectionVectors,
     outerDirectionVectors,
     radarFrameTs,
+    radarFallback,
     currentMapZoom,
     zoomToLevel,
   ]);
