@@ -362,11 +362,11 @@ test("client: the legend's scale has LibreWXR's own six colours", () => {
 
 test("client: the legend has a snow bar in the snow scheme's own colours, shown only while the tiles are drawn in it", () => {
   // The snow ramp of LibreWXR's "Universal Blue: Enhanced Snow", its six
-  // 5 dBZ steps from 10 to 35 dBZ (the range snow echoes take), read from
+  // 5 dBZ steps from 10 to 35 dBZ (where most snow echoes are), read from
   // src/librewxr/colors/color_table.csv on its `main` on 2026-12-28. Not
   // the rain bar's levels: at 49 and 59 dBZ the ramp's colours are ones
-  // snow never reaches, and they vanish on the night cards. Its rain rows
-  // equal scheme 2's, so the six rain tokens above hold for it too.
+  // snow hardly reaches, and they vanish on the night cards. Its rain
+  // rows equal scheme 2's, so the six rain tokens above hold for it too.
   const css = fs.readFileSync(MAP_CSS, "utf8");
   const block = /\.map-wrapper\[data-radar-palette="librewxr"\]\s*\{([^}]*)\}/.exec(css);
   assert.ok(block);

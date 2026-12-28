@@ -58,10 +58,11 @@ const PrecipScale = () => (
 
 /**
  * Six-segment snow colour bar: the snow ramp of the scheme the tiles are
- * drawn in, over the range snow echoes take (10 to 35 dBZ, one segment
+ * drawn in, from 10 to 35 dBZ, where most snow echoes are (one segment
  * per 5 dBZ step of the scheme: the `--rc-snow-*` tokens, styles.css),
- * not at the rain bar's six levels. Light to strong, left to right, under
- * the same two labels. Rendered only while that scheme is on the map
+ * not at the rain bar's six levels; stronger snow is drawn darker than
+ * the last segment. Light to strong, left to right, under the same two
+ * labels. Rendered only while that scheme is on the map
  * (`snowScale`), in the card and the detail sheet: the chip and the
  * mobile strip keep the one bar.
  *

@@ -211,10 +211,13 @@ How the map uses it:
   the legend would not match. The number is taken from the index, and only a whole number from 0
   to 254 is accepted (it goes into a URL; 255 is the raw mode).
 - **The legend gains a snow bar** while the tiles are in that scheme: the precipitation section
-  names its bar "Rain" and adds a "Snow" bar under it, the ramp's six steps from 10 to 35 dBZ (the
-  range snow echoes take), under the same "Light … Extreme" labels. Not at the rain bar's six
-  levels: at 49 and 59 dBZ the ramp's colours are ones snow never reaches, and they all but vanish
-  on the night cards. The chip and the mobile strip keep the one bar.
+  names its bar "Rain" and adds a "Snow" bar under it, the ramp's six steps from 10 to 35 dBZ
+  (where most snow echoes are), under the same "Light … Extreme" labels. Not at the rain bar's six
+  levels: at 49 and 59 dBZ the ramp's colours are ones snow hardly reaches, and they all but
+  vanish on the night cards (contrast 1.6 and 1.1 with the card). So the two bars share their
+  labels, not their dBZ: the snow bar ends at 35 dBZ, the rain bar at 59, and snow stronger than
+  35 dBZ is drawn darker than the last swatch. A choice, put to the maintainer with the change.
+  The chip and the mobile strip keep the one bar.
 - **No deployment in between.** The day the public instance is updated, every map set to LibreWXR
   switches at its next read of the index, 10 minutes later at most, kiosks included. If an index
   stops listing the scheme (a rollback), the map goes back to the rain colours the same way. At
@@ -224,12 +227,20 @@ How the map uses it:
 State on 2026-12-28: the public instance came back from its outage on v1.2.0, with 15 schemes
 (ids 0 to 14); the new one is merged on `main` and not deployed. Checked against the real index
 with one entry added (the name, under number 6, a scheme the instance serves today, so the tiles
-were real and the number provably the index's): the switch in the middle of a session, with a new
-frame arriving in the same read (the frame on screen stays up while the new one loads, then every
-mounted layer is on `6/1_1`, none left on the old URL), the way back when the entry is removed,
-and the legend at 1280×800 and 800×480. **Not checked: the scheme's real colours in the app** (no
-instance serves them yet; the violet ramp was seen on a kiosk on 2026-12-23 through a preview that
-recoloured tiles on the device), the dark palettes on a screen, Firefox, a Pi.
+were real and the number provably the index's):
+
+- the switch in the middle of a session, with a new frame arriving in the same read: the layer on
+  screen and the new frame's layer both take the new URL, the refresh hold ends, and no layer is
+  left on the old URL. The layer on screen reloads too: about a second without radar the first
+  time (tiles not in the browser's cache), not visible when they were;
+- the way back when the entry is removed: tiles on `2/1_0` again, one unnamed bar in the legend;
+- the legend's card at 1280×800 (day), at 1024×600 on the stacked rail (dusk) and at 800×480 under
+  the overlay shell (day), and its detail sheet at 800×480 (dusk).
+
+**Not checked: the scheme's real colours in the app** (no instance serves them yet; the violet
+ramp was seen on a kiosk on 2026-12-23 through a preview that recoloured tiles on the device), the
+nightRed palette (the bar's colours are the same in every palette; judged there by contrast
+figures), Firefox, a Pi.
 
 ### Not every pixel is radar
 

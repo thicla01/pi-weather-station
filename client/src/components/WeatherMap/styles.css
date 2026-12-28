@@ -67,12 +67,16 @@
    * (2026-12-28). The legend shows this bar only while the tiles are
    * drawn in that scheme (RadarLegend `snowScale`).
    * NOT at the dBZ of the six levels above: the ramp's six steps from 10
-   * to 35 dBZ, the range snow echoes take. At the rain levels the bar
-   * would end on colours snow never reaches (49 and 59 dBZ), and those
-   * two all but vanish on the night cards: `#300660` has a contrast of
-   * 1.1 with the night surface, `#4d1899` 1.6; `#6b3acd` below has 2.6.
-   * The bar still reads left to right, light to strong, under the same
-   * two labels as the rain bar. */
+   * to 35 dBZ, where most snow echoes are (on the tile measured on
+   * 2026-12-23, 68 % of the snow pixels were at 10-19 dBZ and a few
+   * above 45). At the rain levels the bar would end on the colours of 49
+   * and 59 dBZ, which snow hardly reaches and which all but vanish on
+   * the night cards: `#300660` has a contrast of 1.1 with the night
+   * surface, `#4d1899` 1.6; `#6b3acd` below has 2.6. So the two bars
+   * share their labels, not their dBZ: the snow bar's right end is 35
+   * dBZ, the rain bar's 59, and snow stronger than 35 dBZ is drawn
+   * darker than the last swatch. A choice, put to the maintainer with
+   * the change. */
   --rc-snow-1: #c9b8ff; /* 10 dBZ */
   --rc-snow-2: #b39dff; /* 15 dBZ */
   --rc-snow-3: #9d82fb; /* 20 dBZ */
