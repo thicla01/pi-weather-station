@@ -72,8 +72,8 @@ import {
   assignSlots,
   framesToMount,
   keepsRadarHold,
-  nextStepDue,
   onlyMountedPath,
+  paceNextStep,
   playbackStepAdvances,
   shouldHoldRadarFrame,
   withHeldFrame,
@@ -1788,6 +1788,9 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
       const stepMs = MAP_CYCLE_RATE / radarSpeed;
       const startedAt = performance.now();
       let due = startedAt + stepMs;
+      // Time between two steps: the chosen speed's, or slower while the
+      // frames come from the network (paceNextStep).
+      let pace = stepMs;
       // When the last steps were taken, oldest first: the frame a step
       // shows entered the window RADAR_PRELOAD_REACH steps before it.
       const stepTimes = Array(RADAR_PRELOAD_REACH).fill(startedAt);
@@ -1806,7 +1809,7 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
           const start = prev < 0 || prev >= mapTimestamps.length ? lastPastIdx : prev;
           return start + 1 >= mapTimestamps.length ? 0 : start + 1;
         });
-        due = nextStepDue({ due, now, stepMs, requestedAt: stepTimes.shift() });
+        ({ due, pace } = paceNextStep({ due, now, stepMs, requestedAt: stepTimes.shift(), pace }));
         stepTimes.push(now);
         timer = setTimeout(tick, Math.max(0, due - now));
       };

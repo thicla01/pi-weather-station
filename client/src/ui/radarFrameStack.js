@@ -93,7 +93,7 @@
 //     Not covered: a refresh while playback sits on "now" shows the new
 //     frame cold, as before (the window is active).
 //   - Playback waits for the frame it steps onto (frameLoadState,
-//     playbackStepAdvances, nextStepDue). The window gives a frame
+//     playbackStepAdvances, paceNextStep). The window gives a frame
 //     RADAR_PRELOAD_REACH steps to load, which is a number of steps and
 //     not a time: 2 s at 1×, 500 ms at 4×. That is enough while the tiles
 //     come from the browser's cache, and not when they come from the
@@ -107,7 +107,7 @@
 //     layer of the next frame whether its tiles are in, and otherwise asks
 //     again every RADAR_STEP_POLL_MS until they are, RADAR_STEP_MAX_WAIT_MS
 //     at most. The first pass then runs at the network's pace (evened
-//     out: nextStepDue), the next ones at the chosen speed. Nothing more is mounted or requested: the
+//     out: paceNextStep), the next ones at the chosen speed. Nothing more is mounted or requested: the
 //     window, the slots and the layers are the same. A tile the cooldown
 //     holds back (no request out) or that failed does not hold a step, so
 //     a rate-limit episode costs holes, as before, never the limit on every
@@ -335,6 +335,9 @@ const RADAR_STEP_MAX_WAIT_MS = 2_500;
  */
 const RADAR_STEP_POLL_MS = 50;
 
+/** A pace this close to the chosen speed's step is that step again. */
+const RADAR_PACE_SNAP_MS = 10;
+
 /**
  * How far the tiles of one mounted frame layer are, as playback needs it.
  * "loading" while a tile whose request is out has not answered, or while
@@ -392,18 +395,24 @@ function playbackStepAdvances({ nextFrame, layersOnMap, lateMs, maxWaitMs = RADA
 }
 
 /**
- * When the step after the one just taken is due. A step taken on time, or
- * late by no more than a quarter of the step (a busy main thread), keeps
- * the beat: the delay does not add up over a loop. A step that waited for
- * its frame starts the beat again from now, at the pace that frame showed
- * the network can hold: the time it took from entering the window to
- * being shown, shared over the RADAR_PRELOAD_REACH steps a frame has to
- * load. With the plain beat instead, every other step of a cold pass
- * waited and the pass limped (250 ms, 700 ms, 250 ms, 800 ms at 4×,
- * measured 2026-12-29); paced like this it settles on an even, slower
- * step, and is back on the chosen speed at the first frame that is in
- * when its step is due. The slower step is bounded, so one frame that
- * hit the limit does not stall the frames after it.
+ * When the step after the one just taken is due, and the pace playback
+ * is on (the time between two steps, never under the chosen speed's).
+ *
+ * A step that waited for its frame starts the beat again from now, at
+ * the pace that frame showed the network can hold: the time it took from
+ * entering the window to being shown, shared over the
+ * RADAR_PRELOAD_REACH steps a frame has to load. A step taken on time,
+ * or late by no more than a quarter of the chosen step (a busy main
+ * thread), keeps the beat, so the delay does not add up over a loop, and
+ * brings the pace half of the way back to the chosen speed.
+ *
+ * With the plain beat after every step, each on-time step was followed
+ * by one that waited and a cold pass limped (250 ms, 700 ms, 250 ms,
+ * 800 ms at 4×, measured 2026-12-29). Carried over like this, the pass
+ * runs at a slower step that follows the network, and is back on the
+ * chosen speed a few steps after the frames come from the cache. The
+ * slower step is bounded, so one frame that hit the limit does not stall
+ * the frames after it.
  *
  * @param {object} input - The step just taken.
  * @param {number} input.due - When it was due.
@@ -411,12 +420,18 @@ function playbackStepAdvances({ nextFrame, layersOnMap, lateMs, maxWaitMs = RADA
  * @param {number} input.stepMs - Time between two steps at the chosen speed.
  * @param {number} input.requestedAt - When the frame just shown entered the window (the step taken
  *   RADAR_PRELOAD_REACH steps earlier, or the start of playback).
- * @returns {number} When the next step is due, on the same clock.
+ * @param {number} input.pace - The pace before this step (`stepMs` at the start of playback).
+ * @returns {{due: number, pace: number}} When the next step is due, on the same clock, and the pace from here on.
  */
-function nextStepDue({ due, now, stepMs, requestedAt }) {
-  if (now - due <= stepMs / 4) return due + stepMs;
-  const paced = (now - requestedAt) / RADAR_PRELOAD_REACH;
-  return now + Math.min(Math.max(stepMs, paced), stepMs + RADAR_STEP_MAX_WAIT_MS / 2);
+function paceNextStep({ due, now, stepMs, requestedAt, pace }) {
+  if (now - due <= stepMs / 4) {
+    const relaxed = stepMs + (pace - stepMs) / 2;
+    const next = relaxed - stepMs < RADAR_PACE_SNAP_MS ? stepMs : relaxed;
+    return { due: due + next, pace: next };
+  }
+  const shown = (now - requestedAt) / RADAR_PRELOAD_REACH;
+  const next = Math.min(Math.max(stepMs, shown), stepMs + RADAR_STEP_MAX_WAIT_MS / 2);
+  return { due: now + next, pace: next };
 }
 
 module.exports = {
@@ -430,7 +445,7 @@ module.exports = {
   NO_SLOTS,
   frameLoadState,
   playbackStepAdvances,
-  nextStepDue,
+  paceNextStep,
   framesToMount,
   assignSlots,
   withHeldFrame,

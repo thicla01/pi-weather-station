@@ -911,14 +911,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   a frame with tiles missing, some with none; no step after the first pass. Playback now takes a
   step only once the next frame's tiles are in: when the step comes due it asks that frame's
   layer, then again every 50 ms, for 2.5 s at most, after which it steps anyway. The first pass
-  runs at the network's pace, evened out (a step that waited sets the next ones to the pace its
-  frame showed, instead of one step on the beat and one that waits); the next passes run at the
-  chosen speed, as before. Nothing more is mounted or requested. A failed tile, or one the 65 s
+  runs at the network's pace: a step that waited sets the pace to what its frame showed, and the
+  pace comes back to the chosen speed by half at each step taken on time, instead of one step on
+  the beat and one that waits. The next passes run at the chosen speed, as before. Nothing more is mounted or requested. A failed tile, or one the 65 s
   cooldown holds back, does not hold a step. On a Mac (1920×1080, 4×, tiles cold after a zoom):
-  no step onto an incomplete frame with either source, first step 1.1 to 1.3 s after the press,
-  first pass at about 300 ms a step with RainViewer and 250 to 900 ms with LibreWXR; with the
-  tiles cached, 56 steps in 14 s, as before. **Not measured on a Pi yet.** Rule in
-  `client/src/ui/radarFrameStack.js` (`frameLoadState`, `playbackStepAdvances`, `nextStepDue`),
+  no step onto an incomplete frame with either source, first step 0.4 to 1.3 s after the press,
+  first pass easing from about 500 ms a step down to 250 ms with LibreWXR (tiles in 0.2 to 0.8 s),
+  at 250 ms from the second step with RainViewer (tiles in 0.13 to 0.27 s); with the tiles
+  cached, 56 steps in 14 s, as before. **Not measured on a Pi yet.** Rule in
+  `client/src/ui/radarFrameStack.js` (`frameLoadState`, `playbackStepAdvances`, `paceNextStep`),
   read from the layers by `WeatherMap/RadarTileLayer.js`; tests in `test/radarFrameStack.test.js`.
 - **In-app update: the lock against two updates at once is no longer freed by a disconnect.**
   `POST /api/update` runs `git pull` then `npm ci` behind a single-flight guard
