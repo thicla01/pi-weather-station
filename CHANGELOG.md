@@ -899,6 +899,45 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     `npm ci --omit=dev`); a bare `git pull` is not enough.
 
 ### Fixed
+- **Radar playback no longer steps onto a frame whose tiles have not arrived.** Since 3.3.2 the
+  timeline keeps the displayed frame and two frames on each side mounted, so a step lands on a
+  frame requested two steps earlier. Two steps is 2 s at 1× and 500 ms at 4×: enough while the
+  tiles come from the browser's cache, not when they come from the network. That is the case after
+  a change of zoom, of position or of radar source (no frame is cached there yet), and, with
+  LibreWXR, on a kiosk at rest: its forecast frames are cached for 5 minutes only, and the kiosk
+  holds its past frames with that same 5-minute validity, each having been loaded while it was the
+  newest frame, so each tile is asked for again (read in a kiosk's cache, 2026-12-29). Once played,
+  the past frames are stored anew with the 2 hours LibreWXR gives an older frame, and a later start
+  asks again only for the forecast frames and the frames published since. Measured on a Pi 4 kiosk (1920×1080, 15 tiles a frame, LibreWXR, 4×,
+  2026-12-28), on a kiosk switched to LibreWXR 22 minutes earlier: 13 of the first 18 steps showed
+  a frame with tiles missing, some with none; no step after the first pass. Playback now takes a
+  step only once the next frame's tiles are in: when the step comes due it asks that frame's
+  layer, then again every 50 ms, for 2.5 s at most, after which it steps anyway. The first pass
+  runs at the network's pace: a step that waited sets the pace to what its frame showed, and the
+  pace comes back to the chosen speed by half at each step taken on time, instead of one step on
+  the beat and one that waits. The next passes run at the chosen speed, as before. Nothing more is mounted or requested. A failed tile, or one the 65 s
+  cooldown holds back, does not hold a step. On a Mac (1920×1080, 4×, tiles cold after a zoom):
+  no step onto an incomplete frame with either source, first step 0.4 to 1.3 s after the press,
+  first pass easing from about 500 ms a step down to 250 ms with LibreWXR (tiles in 0.2 to 0.8 s),
+  at 250 ms from the second step with RainViewer (tiles in 0.13 to 0.27 s); with the tiles
+  cached, 56 steps in 14 s, as before. Then on the Pi 4 kiosk, against master in alternation in
+  one session (2026-12-29, LibreWXR, 4×; "cold" = the browser's cache turned off for the run):
+  cold, master showed an incomplete frame on 18 then 10 of the first 18 steps at 20 and 17 images
+  per second, the fix on none in three runs (35 to 40 steps each) at 29 to 35 images per second,
+  its first step 1.4 to 1.7 s after the press, then a step every 335 to 367 ms (median; 794 ms at
+  most) and no step at the 2.5 s limit; with the tiles cached, 56 steps in 14 s on both (three
+  runs of master, two of the fix; two more runs of the fix, 49 and 55 steps, waited for forecast
+  tiles that expired during the run, and a first one, 54 steps, followed a forced reload after
+  which the page did not reuse its in-memory copies, so it is not comparable), the fix's first
+  step about 50 ms later than master's (0.33 against 0.28 s); started 5 minutes 30 after the last
+  playback, master showed its six forecast steps incomplete (0, 0, 3, 6, 1 and 10 tiles of 15),
+  the fix waited 0.5 to 1.0 s for each and was back at 250 ms four steps later (in both arms the
+  past frames came from the cache: the runs before had stored them anew for 2 hours). One kiosk,
+  one session. Not measured in a page: the start of a kiosk at rest for hours, where every past
+  tile is asked again (the cold runs, with every tile from the network, bound it from above);
+  RainViewer and the 1× speed on a Pi. Rule in
+  `client/src/ui/radarFrameStack.js` (`frameLoadState`, `playbackStepAdvances`, `paceNextStep`),
+  read from the layers by `WeatherMap/RadarTileLayer.js`; tests in `test/radarFrameStack.test.js`.
 - **In-app update: the lock against two updates at once is no longer freed by a disconnect.**
   `POST /api/update` runs `git pull` then `npm ci` behind a single-flight guard
   (`server/singleFlight.js`), which released its lock when the response finished or when the client

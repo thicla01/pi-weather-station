@@ -67,10 +67,14 @@ import {
   NO_SLOTS,
   RADAR_HOLD_DEADLINE_MS,
   RADAR_HOLD_SETTLE_MS,
+  RADAR_PRELOAD_REACH,
+  RADAR_STEP_POLL_MS,
   assignSlots,
   framesToMount,
   keepsRadarHold,
   onlyMountedPath,
+  paceNextStep,
+  playbackStepAdvances,
   shouldHoldRadarFrame,
   withHeldFrame,
 } from "~/ui/radarFrameStack";
@@ -108,7 +112,7 @@ import RiskRing from "./RiskRing";
 import RingLabels from "./RingLabels";
 import MapResizer from "./MapResizer";
 import MapInertia from "./MapInertia";
-import RadarTileLayer from "./RadarTileLayer";
+import RadarTileLayer, { radarFrameLoadState } from "./RadarTileLayer";
 import RadarFocusControl from "./RadarFocusControl";
 import {
   hasVal,
@@ -1379,7 +1383,9 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
   // slots.
   const [heldRadarPath, setHeldRadarPath] = useState(null);
   const [radarFramesSeen, setRadarFramesSeen] = useState(null);
-  const animationIntervalRef = useRef(null);
+  // Tile URL template of the frame the next playback step lands on, for
+  // the playback timer (below): written by an effect, read by the timer.
+  const radarNextUrlRef = useRef(null);
 
   // Short-screen detection (the 7" kiosk, height ≤ 520 px): collapses
   // the radar legend card to its "(i)" chip wherever the map can't
@@ -1744,15 +1750,34 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
     };
   }, [riskFetchEnabled, mapGeo, distanceUnit, RISK_REFRESH_INTERVAL, setInnerRisk, setOuterRisk, setInnerTrend, setOuterTrend, setInnerBumped, setOuterBumped, setInnerTrendConfidence, setOuterTrendConfidence, setInnerDirectionVectors, setOuterDirectionVectors]);
 
-  // Radar animation: start/stop interval based on animateWeatherMap toggle.
-  // Per-frame interval is MAP_CYCLE_RATE / radarSpeed so 1× / 2× / 4× cycling
-  // from the timeline's speed selector takes effect immediately. Using a ref
-  // for the interval avoids recreating it on every frame tick.
+  // The frame the next playback step lands on, as the tile URL template
+  // its layer has (the same call as the layer's `url` prop, below), kept
+  // in a ref for the playback timer: the timer asks the layers about it
+  // (radarFrameLoadState) without being rebuilt at every step.
+  const radarNextFrame = mapTimestamps && mapTimestamps.length > 0
+    ? mapTimestamps[(currentMapTimestampIdx + 1) % mapTimestamps.length]
+    : null;
+  const radarNextPath = radarNextFrame ? radarNextFrame.path : null;
   useEffect(() => {
-    if (animationIntervalRef.current) {
-      clearInterval(animationIntervalRef.current);
-      animationIntervalRef.current = null;
+    if (radarNextPath == null) {
+      radarNextUrlRef.current = null;
+    } else {
+      radarNextUrlRef.current = drawnSource === "librewxr"
+        ? libreWxrTileUrl(radarNextPath, radarSnowScheme)
+        : rainViewerTileUrl(radarNextPath);
     }
+  }, [radarNextPath, drawnSource, radarSnowScheme]);
+
+  // Radar animation: a timer that runs while animateWeatherMap is on. A
+  // step comes due MAP_CYCLE_RATE / radarSpeed after the one before (1× /
+  // 2× / 4× from the timeline's speed selector), and is taken only once
+  // the next frame's tiles are in: the timer then asks again every
+  // RADAR_STEP_POLL_MS, up to the limit in playbackStepAdvances (rule and
+  // reasons: "Playback waits for the frame it steps onto" in
+  // ui/radarFrameStack.js). With the tiles in the browser's cache every
+  // step is taken when due, as with the fixed interval this replaces.
+  useEffect(() => {
+    let timer = null;
 
     // Freeze the radar animation in the v3.2 MAX state: there the map is a
     // decorative ~190 px thumbnail, so cycling RainViewer frames just burns
@@ -1760,7 +1785,22 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
     // preference — leaving MAX resumes it. (Overlay shell: with the map's
     // state, so a view stops the loop once its sheet has slid in.)
     if (mapTimestamps && animateWeatherMap && !isPiMaxView(mapLayoutState)) {
-      animationIntervalRef.current = setInterval(() => {
+      const stepMs = MAP_CYCLE_RATE / radarSpeed;
+      const startedAt = performance.now();
+      let due = startedAt + stepMs;
+      // Time between two steps: the chosen speed's, or slower while the
+      // frames come from the network (paceNextStep).
+      let pace = stepMs;
+      // When the last steps were taken, oldest first: the frame a step
+      // shows entered the window RADAR_PRELOAD_REACH steps before it.
+      const stepTimes = Array(RADAR_PRELOAD_REACH).fill(startedAt);
+      const tick = () => {
+        const now = performance.now();
+        const probe = radarFrameLoadState(radarNextUrlRef.current, Date.now());
+        if (!playbackStepAdvances({ ...probe, lateMs: now - due })) {
+          timer = setTimeout(tick, RADAR_STEP_POLL_MS);
+          return;
+        }
         setRadarFrameIdx((prev) => {
           // Advance from the resolved current index — which collapses
           // -1 (uninitialised) and out-of-range values into a valid one
@@ -1769,20 +1809,19 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
           const start = prev < 0 || prev >= mapTimestamps.length ? lastPastIdx : prev;
           return start + 1 >= mapTimestamps.length ? 0 : start + 1;
         });
-      }, MAP_CYCLE_RATE / radarSpeed);
+        ({ due, pace } = paceNextStep({ due, now, stepMs, requestedAt: stepTimes.shift(), pace }));
+        stepTimes.push(now);
+        timer = setTimeout(tick, Math.max(0, due - now));
+      };
+      timer = setTimeout(tick, stepMs);
     }
 
-    return () => {
-      if (animationIntervalRef.current) {
-        clearInterval(animationIntervalRef.current);
-        animationIntervalRef.current = null;
-      }
-    };
+    return () => clearTimeout(timer);
     // radarFrameIdx is intentionally NOT in the deps — the function
-    // updater inside setInterval reads the latest value via React's
-    // closure over `prev`, so we don't need to recreate the interval
-    // on every frame tick. Including it would clear and re-create the
-    // interval every second, which previously starved button clicks.
+    // updater reads the latest value via React's `prev`, and the next
+    // frame's URL comes from `radarNextUrlRef`, so the timer is not
+    // rebuilt on every frame tick. Rebuilding it every step previously
+    // starved button clicks.
   }, [animateWeatherMap, mapTimestamps, radarSpeed, lastPastIdx, mapLayoutState]);
 
   // Another frame source means another frame list: RainViewer sends 13
