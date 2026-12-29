@@ -142,8 +142,8 @@ value for value at every 5 dBZ step.
 So the pale snow is not peculiar to LibreWXR: wherever RainViewer calls snow, its map shows the
 same pale blues, and the RainViewer layer keeps `1_1`. The cost of `1_0` here: the map does not
 tell snow from rain with this source. Getting that back would take snow colours that read on
-Streets (the public instance serves none; a self-hosted instance can set its own table) and a snow
-scale in the legend, which the RainViewer layer does not have either.
+Streets (the public instance serves none) and a snow scale in the legend, which the RainViewer
+layer does not have either.
 
 **It depends on the basemap, and on Streets the radar opacity settings do not change it.** Measured
 on 2026-12-23 on one tile of that band (34,330 snow pixels, 10 to above 45 dBZ; 68 % of them at
@@ -336,8 +336,8 @@ recheck, about five and a half minutes after a new frame).
 From its [terms of use](https://librewxr.net/terms.html) (2026-11-17): free, best-effort, no
 uptime guarantee; it may be rate-limited, throttled or taken offline without notice; it is "not
 for safety-critical use"; it is meant for ordinary interactive use, not sustained automated
-traffic; high-volume or commercial use is to be arranged with the author, or self-hosted. Output
-is CC-BY-4.0 and must be credited. It sits behind Cloudflare and publishes no rate limit (no
+traffic; high-volume or commercial use is to be arranged with the author. Output is CC-BY-4.0
+and must be credited. It sits behind Cloudflare and publishes no rate limit (no
 `x-ratelimit-*` header on a tile; `cache-control: max-age=300` on the newest frame).
 
 That is why the source is opt-in per device and RainViewer stays the default, why nothing on
@@ -345,9 +345,7 @@ the server depends on it, and why the map falls back to RainViewer while it is o
 the tiles of each new frame, twice (the recheck above); during playback, the frame window keeps at most five frames mounted
 (`ui/radarFrameStack.js`), and a refused tile is held 65 s before it is asked for again
 (`ui/radarTileCooldown.js`). Before putting a whole fleet behind one public IP on it, read the
-terms again; self-hosting is the alternative (Docker image for `linux/amd64` and `linux/arm64`;
-its sizing guide gives about 9-10 GB of RAM for all regions with one render worker and does not
-give a figure for Canada alone).
+terms again.
 
 ### When the instance is out, the map draws RainViewer
 
@@ -480,5 +478,3 @@ Each is a separate decision; none is started.
 - **Snow told from rain** on the map (snow colours that read on the default Streets basemap, and a
   snow scale in the legend).
 - **Provider status** in the Debug panel (`/health`), if the source gets used.
-- **A self-hosted instance** can load any colour table (`LIBREWXR_COLOR_SCHEMES_FILE`), RainViewer's
-  published one included.
