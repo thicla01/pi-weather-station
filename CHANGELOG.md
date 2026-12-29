@@ -904,9 +904,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   frame requested two steps earlier. Two steps is 2 s at 1× and 500 ms at 4×: enough while the
   tiles come from the browser's cache, not when they come from the network. That is the case after
   a change of zoom, of position or of radar source (no frame is cached there yet), and, with
-  LibreWXR, at any start more than 5 minutes after the last one: its forecast frames are never
-  cached, and its past frames are stored with the 5-minute validity of its newest frame, so each
-  tile is asked for again. Measured on a Pi 4 kiosk (1920×1080, 15 tiles a frame, LibreWXR, 4×,
+  LibreWXR, on a kiosk at rest: its forecast frames are cached for 5 minutes only, and the kiosk
+  holds its past frames with that same 5-minute validity, each having been loaded while it was the
+  newest frame, so each tile is asked for again (read in a kiosk's cache, 2026-12-29). Once played,
+  the past frames are stored anew with the 2 hours LibreWXR gives an older frame, and a later start
+  asks again only for the forecast frames and the frames published since. Measured on a Pi 4 kiosk (1920×1080, 15 tiles a frame, LibreWXR, 4×,
   2026-12-28), on a kiosk switched to LibreWXR 22 minutes earlier: 13 of the first 18 steps showed
   a frame with tiles missing, some with none; no step after the first pass. Playback now takes a
   step only once the next frame's tiles are in: when the step comes due it asks that frame's
@@ -925,10 +927,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   its first step 1.4 to 1.7 s after the press, then a step every 335 to 367 ms (median; 794 ms at
   most) and no step at the 2.5 s limit; with the tiles cached, 56 steps in 14 s on both (three
   runs of master, two of the fix; two more runs of the fix, 49 and 55 steps, waited for forecast
-  tiles that expired during the run); started 5 minutes 30 after the last playback, master showed
-  its six forecast steps incomplete (0, 0, 3, 6, 1 and 10 tiles of 15), the fix waited 0.5 to 1.0 s
-  for each and was back at 250 ms four steps later. One kiosk, one session; RainViewer and the 1×
-  speed are not measured on a Pi. Rule in
+  tiles that expired during the run, and a first one, 54 steps, followed a forced reload after
+  which the page did not reuse its in-memory copies, so it is not comparable), the fix's first
+  step about 50 ms later than master's (0.33 against 0.28 s); started 5 minutes 30 after the last
+  playback, master showed its six forecast steps incomplete (0, 0, 3, 6, 1 and 10 tiles of 15),
+  the fix waited 0.5 to 1.0 s for each and was back at 250 ms four steps later (in both arms the
+  past frames came from the cache: the runs before had stored them anew for 2 hours). One kiosk,
+  one session. Not measured in a page: the start of a kiosk at rest for hours, where every past
+  tile is asked again (the cold runs, with every tile from the network, bound it from above);
+  RainViewer and the 1× speed on a Pi. Rule in
   `client/src/ui/radarFrameStack.js` (`frameLoadState`, `playbackStepAdvances`, `paceNextStep`),
   read from the layers by `WeatherMap/RadarTileLayer.js`; tests in `test/radarFrameStack.test.js`.
 - **In-app update: the lock against two updates at once is no longer freed by a disconnect.**

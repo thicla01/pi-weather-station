@@ -98,9 +98,10 @@
 //     not a time: 2 s at 1×, 500 ms at 4×. That is enough while the tiles
 //     come from the browser's cache, and not when they come from the
 //     network: after a change of zoom, of position or of source no frame
-//     is cached, LibreWXR's forecast frames never are, and its past frames
-//     are stored with a 5-minute validity (it serves its newest frame with
-//     max-age=300). On a Pi 4 at 4× (1920×1080, 15 tiles a frame, tiles in
+//     is cached, LibreWXR's forecast frames are for 5 minutes only, and a
+//     kiosk at rest holds its past frames with that same validity (each
+//     was loaded as the newest frame, served with max-age=300; a playback
+//     stores them anew for 2 hours). On a Pi 4 at 4× (1920×1080, 15 tiles a frame, tiles in
 //     0.4 to 1.0 s), 13 of the first 18 steps then showed a frame with
 //     tiles missing, some with none (2026-12-28). So a step is no longer
 //     taken on the clock alone: when it comes due, WeatherMap asks the

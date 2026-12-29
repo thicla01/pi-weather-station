@@ -344,11 +344,12 @@ That is why the source is opt-in per device and RainViewer stays the default, wh
 the server depends on it, and why the map falls back to RainViewer while it is out (below). A kiosk on LibreWXR asks it, at rest, for one index every 10 minutes and
 the tiles of each new frame, twice (the recheck above); during playback, the frame window keeps at most five frames mounted
 (`ui/radarFrameStack.js`), and a refused tile is held 65 s before it is asked for again
-(`ui/radarTileCooldown.js`). A playback started more than 5 minutes after the last one asks for
+(`ui/radarTileCooldown.js`). A playback started on a kiosk at rest asks for
 every tile again: the forecast frames are served with `max-age=300`, and the kiosk's copies of the
 past frames were stored while each was the newest, with that same 5-minute validity (read in a
 kiosk's cache on 2026-12-29: the instance then answers 304 without the image, but each tile waits
-for that answer). Playback therefore waits for each frame's tiles before it steps onto it, 2.5 s
+for that answer). A playback stores the past frames anew with the 2 hours the instance gives an
+older frame; a later one asks again only for the forecast frames and the frames published since. Playback therefore waits for each frame's tiles before it steps onto it, 2.5 s
 at most, and its first pass runs at the instance's pace (`playbackStepAdvances`). Before putting a whole fleet behind one public IP on it, read the
 terms again.
 
