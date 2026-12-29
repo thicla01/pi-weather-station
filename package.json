@@ -17,9 +17,5 @@
     "express-rate-limit": "^8.7.6",
     "open": "^11.0.0",
     "pngjs": "^7.0.0"
-  },
-  "devDependencies": {
-    "connect-livereload": "^0.6.1",
-    "livereload": "^0.10.3"
   }
 }

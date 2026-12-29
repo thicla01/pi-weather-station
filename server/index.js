@@ -440,19 +440,6 @@ const sslOptions = (() => {
   }
 })();
 
-// ***** dev only:
-// const livereload = require("livereload");
-// const connectLivereload = require("connect-livereload");
-// const liveReloadServer = livereload.createServer();
-// liveReloadServer.watch(path.join(`${__dirname}/${DIST_DIR}`));
-// liveReloadServer.server.once("connection", () => {
-//   setTimeout(() => {
-//     liveReloadServer.refresh("/");
-//   }, 100);
-// });
-// app.use(connectLivereload());
-// *****
-
 app.use(bodyParser.json());
 // Tiered Cache-Control on the static client bundle.
 //
