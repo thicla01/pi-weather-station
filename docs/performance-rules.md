@@ -313,7 +313,9 @@ Chromium kiosks only):
   source, and every start on a source whose tiles are cached for less time than the kiosk rests.
   Read what the browser really stored (the cached copy's own `cache-control`), not what the
   upstream sends for an older image. [any app] Status: `ui/radarFrameStack.js`
-  (`playbackStepAdvances`), `test/radarFrameStack.test.js`; not measured on a Pi.
+  (`playbackStepAdvances`), `test/radarFrameStack.test.js`; measured on a Pi 4 kiosk against
+  master in alternation (2026-12-29, one session, LibreWXR, 4×: no incomplete step in three cold
+  runs against 18 and 10 of the first 18, the same 56 steps in 14 s with the tiles cached).
 
 ## Animation and motion
 

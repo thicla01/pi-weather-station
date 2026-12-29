@@ -918,7 +918,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   no step onto an incomplete frame with either source, first step 0.4 to 1.3 s after the press,
   first pass easing from about 500 ms a step down to 250 ms with LibreWXR (tiles in 0.2 to 0.8 s),
   at 250 ms from the second step with RainViewer (tiles in 0.13 to 0.27 s); with the tiles
-  cached, 56 steps in 14 s, as before. **Not measured on a Pi yet.** Rule in
+  cached, 56 steps in 14 s, as before. Then on the Pi 4 kiosk, against master in alternation in
+  one session (2026-12-29, LibreWXR, 4×; "cold" = the browser's cache turned off for the run):
+  cold, master showed an incomplete frame on 18 then 10 of the first 18 steps at 20 and 17 images
+  per second, the fix on none in three runs (35 to 40 steps each) at 29 to 35 images per second,
+  its first step 1.4 to 1.7 s after the press, then a step every 335 to 367 ms (median; 794 ms at
+  most) and no step at the 2.5 s limit; with the tiles cached, 56 steps in 14 s on both (three
+  runs of master, two of the fix; two more runs of the fix, 49 and 55 steps, waited for forecast
+  tiles that expired during the run); started 5 minutes 30 after the last playback, master showed
+  its six forecast steps incomplete (0, 0, 3, 6, 1 and 10 tiles of 15), the fix waited 0.5 to 1.0 s
+  for each and was back at 250 ms four steps later. One kiosk, one session; RainViewer and the 1×
+  speed are not measured on a Pi. Rule in
   `client/src/ui/radarFrameStack.js` (`frameLoadState`, `playbackStepAdvances`, `paceNextStep`),
   read from the layers by `WeatherMap/RadarTileLayer.js`; tests in `test/radarFrameStack.test.js`.
 - **In-app update: the lock against two updates at once is no longer freed by a disconnect.**
