@@ -82,8 +82,8 @@ const FRAME_RECHECK_DELAYS_MS = new Map([
  * 2's rain colours and draws snow in a violet ramp that reads there.
  *
  * By name, never by number: an instance numbers its schemes itself (the
- * new one is 15 on LibreWXR's `main`; a self-hosted instance with an
- * external scheme file may differ), and a number it does not know is not
+ * new one is 15 on LibreWXR's `main`; an instance that loads another
+ * colour table may differ), and a number it does not know is not
  * refused: it silently draws another scheme (7), whose colours the legend
  * would not match. The instance's frame index lists what it serves, as
  * `radar.colorSchemes: [{ id, name }]` (read on the public instance
