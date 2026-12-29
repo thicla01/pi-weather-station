@@ -388,3 +388,172 @@ test("the WeatherMap wires the hold into the slots and the layer opacity", () =>
   assert.match(block, /setHeldRadarPath\(radarHold\)/);
   assert.match(block, /setRadarFramesSeen\(mapTimestamps\)/);
 });
+
+// ── Playback waits for the frame it steps onto ──────────────────────────
+
+const {
+  RADAR_HOLD_SETTLE_MS: SETTLE_MS,
+  RADAR_STEP_MAX_WAIT_MS,
+  RADAR_STEP_POLL_MS,
+  frameLoadState,
+  playbackStepAdvances,
+  nextStepDue,
+} = require("../client/src/ui/radarFrameStack");
+
+// A layer on the map, drawn at this zoom, seen at t = 10 000 ms.
+const layerAt = (tiles, extra = {}) => ({ onMap: true, drawn: true, tiles, now: 10_000, ...extra });
+const loaded = (msAgo) => ({ loadedAt: 10_000 - msAgo, requested: true });
+const PENDING = { loadedAt: null, requested: true };
+const HELD_BY_COOLDOWN = { loadedAt: null, requested: false };
+
+test("constants: a step waits 2.5 s at most and asks again every 50 ms", () => {
+  assert.equal(RADAR_STEP_MAX_WAIT_MS, 2_500);
+  assert.equal(RADAR_STEP_POLL_MS, 50);
+  // A wait that polls is only worth it if the poll is much finer than the
+  // fastest step (250 ms at 4×).
+  assert.ok(RADAR_STEP_POLL_MS * 4 <= 250);
+});
+
+test("frameLoadState: ready once every requested tile is in and Leaflet's fade is over", () => {
+  assert.equal(frameLoadState(layerAt([loaded(900), loaded(700), loaded(SETTLE_MS)])), "ready");
+  assert.equal(frameLoadState(layerAt([loaded(900), PENDING])), "loading", "one tile still on its way");
+  assert.equal(
+    frameLoadState(layerAt([loaded(900), loaded(SETTLE_MS - 1)])),
+    "loading",
+    "the last tile to arrive would fade in over the map",
+  );
+});
+
+test("frameLoadState: a layer not on the map yet is loading, one that draws nothing here is ready", () => {
+  // A layer React has created but Leaflet has not added (its effect has
+  // not run): its tiles are not even requested.
+  assert.equal(frameLoadState(layerAt([], { onMap: false })), "loading");
+  // Zoom past the radar's range: no tile will ever come, nothing to wait for.
+  assert.equal(frameLoadState(layerAt([PENDING], { drawn: false })), "ready");
+  // On the map, in range, no tile in the view (a map with no size).
+  assert.equal(frameLoadState(layerAt([])), "ready");
+});
+
+test("frameLoadState: a tile the cooldown holds back, or one that failed, does not hold the step", () => {
+  // No request is out for a held tile until its hold ends (up to 65 s):
+  // waiting for it would hold every step of a rate-limit episode.
+  assert.equal(frameLoadState(layerAt([loaded(900), HELD_BY_COOLDOWN])), "ready");
+  assert.equal(frameLoadState(layerAt([HELD_BY_COOLDOWN, HELD_BY_COOLDOWN])), "ready");
+  // Leaflet stamps a failed tile as loaded: it counts like any other.
+  assert.equal(frameLoadState(layerAt([loaded(900), loaded(600)])), "ready");
+  // A held tile next to one still on its way: the one on its way decides.
+  assert.equal(frameLoadState(layerAt([HELD_BY_COOLDOWN, PENDING])), "loading");
+});
+
+test("playbackStepAdvances: a ready frame is stepped onto at once, a loading one is waited for", () => {
+  assert.equal(playbackStepAdvances({ nextFrame: "ready", layersOnMap: 5, lateMs: 0 }), true);
+  assert.equal(playbackStepAdvances({ nextFrame: "loading", layersOnMap: 5, lateMs: 0 }), false);
+  assert.equal(playbackStepAdvances({ nextFrame: "loading", layersOnMap: 5, lateMs: RADAR_STEP_MAX_WAIT_MS - 1 }), false);
+});
+
+test("playbackStepAdvances: the wait ends at the limit, whatever the frame's state", () => {
+  assert.equal(playbackStepAdvances({ nextFrame: "loading", layersOnMap: 5, lateMs: RADAR_STEP_MAX_WAIT_MS }), true);
+  assert.equal(playbackStepAdvances({ nextFrame: "absent", layersOnMap: 5, lateMs: RADAR_STEP_MAX_WAIT_MS }), true);
+});
+
+test("playbackStepAdvances: a frame no layer shows is waited for only while other frames are mounted", () => {
+  // Window active (several layers): the slot's url change has not been
+  // applied yet. Wait.
+  assert.equal(playbackStepAdvances({ nextFrame: "absent", layersOnMap: 5, lateMs: 0 }), false);
+  assert.equal(playbackStepAdvances({ nextFrame: "absent", layersOnMap: 2, lateMs: 0 }), false);
+  // Window inactive (the displayed frame alone, or no radar layer at all):
+  // nothing is preloaded, the step is a url change as it always was.
+  assert.equal(playbackStepAdvances({ nextFrame: "absent", layersOnMap: 1, lateMs: 0 }), true);
+  assert.equal(playbackStepAdvances({ nextFrame: "absent", layersOnMap: 0, lateMs: 0 }), true);
+});
+
+test("nextStepDue: a step taken on time keeps the beat, one that waited sets the pace its frame showed", () => {
+  // 4×: a step every 250 ms.
+  assert.equal(nextStepDue({ due: 1_000, now: 1_000, stepMs: 250, requestedAt: 500 }), 1_250);
+  // A busy main thread, up to a quarter of a step late: the beat holds,
+  // so the delay does not add up over a loop.
+  assert.equal(nextStepDue({ due: 1_000, now: 1_060, stepMs: 250, requestedAt: 500 }), 1_250);
+  // The step waited: its frame took 800 ms from entering the window to
+  // being shown, over the 2 steps a frame has: one step every 400 ms.
+  assert.equal(nextStepDue({ due: 1_000, now: 1_300, stepMs: 250, requestedAt: 500 }), 1_300 + 400);
+  // Never faster than the chosen speed.
+  assert.equal(nextStepDue({ due: 1_000, now: 1_100, stepMs: 250, requestedAt: 900 }), 1_100 + 250);
+  // Never slower than a step plus half the longest wait: one frame that
+  // hit the limit does not stall the frames after it.
+  assert.equal(
+    nextStepDue({ due: 1_000, now: 9_000, stepMs: 250, requestedAt: 0 }),
+    9_000 + 250 + RADAR_STEP_MAX_WAIT_MS / 2,
+  );
+});
+
+test("a cold first pass runs at the network's pace, a warm pass at the chosen speed", () => {
+  // Simulated at 4×: each of 6 frames takes `loadMs` to arrive, counted
+  // from the step that brings it into the window, two steps before the one
+  // that shows it (RADAR_PRELOAD_REACH).
+  const run = (loadMs, frameCount = 6) => {
+    const stepMs = 250;
+    const stepTimes = [0, 0]; // frames 0 and 1 were on screen / requested at t = 0
+    const shown = [];
+    let due = stepMs;
+    let now = stepMs;
+    for (let frame = 1; frame <= frameCount; frame += 1) {
+      const requestedAt = stepTimes[Math.max(0, frame - RADAR_PRELOAD_REACH)];
+      const readyAt = requestedAt + loadMs + SETTLE_MS;
+      while (!playbackStepAdvances({
+        nextFrame: now >= readyAt ? "ready" : "loading",
+        layersOnMap: 5,
+        lateMs: now - due,
+      })) now += RADAR_STEP_POLL_MS;
+      shown.push({ frame, at: now, complete: now >= readyAt });
+      stepTimes[frame] = now;
+      due = nextStepDue({ due, now, stepMs, requestedAt });
+      now = due;
+    }
+    return shown;
+  };
+  // Warm: tiles from the cache in 60 ms. The first step after the press
+  // lets its frame settle (requested at the press, 60 + 250 ms: one or
+  // two polls past the 250 ms beat), then every step is on the beat.
+  const warm = run(60).map((s) => s.at);
+  assert.ok(warm[0] >= 310 && warm[0] <= 310 + RADAR_STEP_POLL_MS, `first step at ${warm[0]} ms`);
+  assert.deepEqual(warm.slice(1).map((at, i) => at - warm[i]), [250, 250, 250, 250, 250]);
+  // Cold: 600 ms a frame. No step lands on an incomplete frame, and the
+  // pass takes longer than at the chosen speed.
+  const cold = run(600, 12);
+  assert.ok(cold.every((s) => s.complete), "no step onto a frame with tiles missing");
+  assert.ok(cold[cold.length - 1].at > warm[warm.length - 1], "the cold pass is slower than the warm one");
+  // ...and at an even pace: the pass does not limp between a step on the
+  // beat and a step that waits (250 / 600 ms with the plain beat). Past
+  // its first steps, every step is one poll away from (600 + 250) / 2 ms.
+  const coldGaps = cold.slice(4).map((s, i) => s.at - cold[i + 3].at);
+  assert.ok(
+    coldGaps.every((gap) => Math.abs(gap - 425) <= RADAR_STEP_POLL_MS),
+    `cold steps ${coldGaps.join(", ")} ms apart`,
+  );
+  // A frame that never arrives: the step is taken at the limit.
+  const stuck = run(60_000);
+  assert.equal(stuck[0].at, 250 + RADAR_STEP_MAX_WAIT_MS);
+  assert.equal(stuck[0].complete, false);
+});
+
+test("the WeatherMap playback timer asks the next frame's layer before it steps", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const dir = path.join(__dirname, "..", "client", "src", "components", "WeatherMap");
+  const src = fs.readFileSync(path.join(dir, "index.js"), "utf8");
+  const layer = fs.readFileSync(path.join(dir, "RadarTileLayer.js"), "utf8");
+  // The step is decided by the rule, on what the layers report, in the timer.
+  assert.match(src, /const probe = radarFrameLoadState\(radarNextUrlRef\.current, Date\.now\(\)\);/);
+  assert.match(src, /if \(!playbackStepAdvances\(\{ \.\.\.probe, lateMs: now - due \}\)\) \{\s*timer = setTimeout\(tick, RADAR_STEP_POLL_MS\);/);
+  assert.match(src, /due = nextStepDue\(\{ due, now, stepMs, requestedAt: stepTimes\.shift\(\) \}\);/);
+  // No fixed-interval playback left beside it.
+  assert.doesNotMatch(src, /setInterval\(\(\) => \{\s*setRadarFrameIdx/);
+  // The next frame's URL is built by the calls the two layers' `url` props use.
+  assert.match(src, /radarNextUrlRef\.current = drawnSource === "librewxr"\s*\? libreWxrTileUrl\(radarNextPath, radarSnowScheme\)\s*: rainViewerTileUrl\(radarNextPath\);/);
+  // The timer is not rebuilt at every step: the playhead is not among its deps.
+  assert.match(src, /\}, \[animateWeatherMap, mapTimestamps, radarSpeed, lastPastIdx, mapLayoutState\]\);/);
+  // The layer registers itself while it is on the map and reports through the rule.
+  assert.match(layer, /onAdd\(map\) \{\s*layersOnMap\.add\(this\);/);
+  assert.match(layer, /onRemove\(map\) \{\s*layersOnMap\.delete\(this\);/);
+  assert.match(layer, /requested: Boolean\(tile\.el\.getAttribute\("src"\)\)/);
+});

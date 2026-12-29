@@ -7,6 +7,7 @@ import {
   withPane,
 } from "@react-leaflet/core";
 
+import { frameLoadState } from "~/ui/radarFrameStack";
 import { RADAR_TILE_MAX_RETRIES, createTileCooldown } from "~/ui/radarTileCooldown";
 import { createTileRevalidator } from "~/ui/radarTileRevalidation";
 
@@ -14,6 +15,11 @@ import { createTileRevalidator } from "~/ui/radarTileRevalidation";
 // frame layer must not be requested by another (the slot retargeted onto
 // the same frame on the next loop pass).
 const cooldown = createTileCooldown();
+
+// The radar frame layers currently on the map: playback asks them how far
+// the next frame's tiles are (radarFrameLoadState, below). The layers know
+// it; React does not.
+const layersOnMap = new Set();
 
 // Asks the network again for a tile already on screen (ui/
 // radarTileRevalidation.js). Built on first use: the browser APIs are read
@@ -47,6 +53,37 @@ const CooldownTileLayer = L.TileLayer.extend({
   initialize(url, options) {
     L.TileLayer.prototype.initialize.call(this, url, options);
     this.on("tileerror", this._holdAndRetry, this);
+  },
+
+  onAdd(map) {
+    layersOnMap.add(this);
+    return L.TileLayer.prototype.onAdd.call(this, map);
+  },
+
+  onRemove(map) {
+    layersOnMap.delete(this);
+    return L.TileLayer.prototype.onRemove.call(this, map);
+  },
+
+  // How far this layer's tiles are, for playback (rule and wording:
+  // frameLoadState in ui/radarFrameStack.js). Reads Leaflet's own records:
+  // `_tileZoom` is undefined while the layer draws nothing at the map's
+  // zoom, a tile is `current` while it belongs to the view, and `loaded`
+  // holds the time it finished, failures included. A tile the cooldown
+  // holds back has no src yet (createTile, below).
+  frameLoadState(now) {
+    const tiles = [];
+    Object.keys(this._tiles || {}).forEach((key) => {
+      const tile = this._tiles[key];
+      if (!tile.current) return;
+      tiles.push({ loadedAt: tile.loaded || null, requested: Boolean(tile.el.getAttribute("src")) });
+    });
+    return frameLoadState({
+      onMap: Boolean(this._map),
+      drawn: this._tileZoom !== undefined,
+      tiles,
+      now,
+    });
   },
 
   // Leaflet 1.9.4's TileLayer#createTile (this layer sets no crossOrigin
@@ -121,6 +158,26 @@ const CooldownTileLayer = L.TileLayer.extend({
     });
   },
 });
+
+/**
+ * How far the tiles of a radar frame are on the map, for playback: the
+ * state of the layer whose tile URL template is `url`, and how many radar
+ * frame layers the map holds. Read from the layers themselves, at the
+ * moment of the call. Call it from a timer or an event handler, never
+ * during render.
+ *
+ * @param {?string} url - Tile URL template of the frame (the layer's `url` prop).
+ * @param {number} now - Current time in ms (`Date.now()`, Leaflet's clock for tile load times).
+ * @returns {{nextFrame: "ready"|"loading"|"absent", layersOnMap: number}} The frame's state ("absent":
+ *   no layer on the map shows it) and the number of radar frame layers on the map.
+ */
+export function radarFrameLoadState(url, now) {
+  let nextFrame = "absent";
+  layersOnMap.forEach((layer) => {
+    if (nextFrame === "absent" && layer._url === url) nextFrame = layer.frameLoadState(now);
+  });
+  return { nextFrame, layersOnMap: layersOnMap.size };
+}
 
 /**
  * Creates the Leaflet layer for a RadarTileLayer element (react-leaflet's

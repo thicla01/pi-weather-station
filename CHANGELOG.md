@@ -899,6 +899,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     `npm ci --omit=dev`); a bare `git pull` is not enough.
 
 ### Fixed
+- **Radar playback no longer steps onto a frame whose tiles have not arrived.** Since 3.3.2 the
+  timeline keeps the displayed frame and two frames on each side mounted, so a step lands on a
+  frame requested two steps earlier. Two steps is 2 s at 1× and 500 ms at 4×: enough while the
+  tiles come from the browser's cache, not when they come from the network. That is the case after
+  a change of zoom, of position or of radar source (no frame is cached there yet), and, with
+  LibreWXR, at any start more than 5 minutes after the last one: its forecast frames are never
+  cached, and its past frames are stored with the 5-minute validity of its newest frame, so each
+  tile is asked for again. Measured on a Pi 4 kiosk (1920×1080, 15 tiles a frame, LibreWXR, 4×,
+  2026-12-28), on a kiosk switched to LibreWXR 22 minutes earlier: 13 of the first 18 steps showed
+  a frame with tiles missing, some with none; no step after the first pass. Playback now takes a
+  step only once the next frame's tiles are in: when the step comes due it asks that frame's
+  layer, then again every 50 ms, for 2.5 s at most, after which it steps anyway. The first pass
+  runs at the network's pace, evened out (a step that waited sets the next ones to the pace its
+  frame showed, instead of one step on the beat and one that waits); the next passes run at the
+  chosen speed, as before. Nothing more is mounted or requested. A failed tile, or one the 65 s
+  cooldown holds back, does not hold a step. On a Mac (1920×1080, 4×, tiles cold after a zoom):
+  no step onto an incomplete frame with either source, first step 1.1 to 1.3 s after the press,
+  first pass at about 300 ms a step with RainViewer and 250 to 900 ms with LibreWXR; with the
+  tiles cached, 56 steps in 14 s, as before. **Not measured on a Pi yet.** Rule in
+  `client/src/ui/radarFrameStack.js` (`frameLoadState`, `playbackStepAdvances`, `nextStepDue`),
+  read from the layers by `WeatherMap/RadarTileLayer.js`; tests in `test/radarFrameStack.test.js`.
 - **In-app update: the lock against two updates at once is no longer freed by a disconnect.**
   `POST /api/update` runs `git pull` then `npm ci` behind a single-flight guard
   (`server/singleFlight.js`), which released its lock when the response finished or when the client

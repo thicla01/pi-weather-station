@@ -92,6 +92,26 @@
 //     (or one of its refused tiles comes due for its cooldown retry).
 //     Not covered: a refresh while playback sits on "now" shows the new
 //     frame cold, as before (the window is active).
+//   - Playback waits for the frame it steps onto (frameLoadState,
+//     playbackStepAdvances, nextStepDue). The window gives a frame
+//     RADAR_PRELOAD_REACH steps to load, which is a number of steps and
+//     not a time: 2 s at 1×, 500 ms at 4×. That is enough while the tiles
+//     come from the browser's cache, and not when they come from the
+//     network: after a change of zoom, of position or of source no frame
+//     is cached, LibreWXR's forecast frames never are, and its past frames
+//     are stored with a 5-minute validity (it serves its newest frame with
+//     max-age=300). On a Pi 4 at 4× (1920×1080, 15 tiles a frame, tiles in
+//     0.4 to 1.0 s), 13 of the first 18 steps then showed a frame with
+//     tiles missing, some with none (2026-12-28). So a step is no longer
+//     taken on the clock alone: when it comes due, WeatherMap asks the
+//     layer of the next frame whether its tiles are in, and otherwise asks
+//     again every RADAR_STEP_POLL_MS until they are, RADAR_STEP_MAX_WAIT_MS
+//     at most. The first pass then runs at the network's pace (evened
+//     out: nextStepDue), the next ones at the chosen speed. Nothing more is mounted or requested: the
+//     window, the slots and the layers are the same. A tile the cooldown
+//     holds back (no request out) or that failed does not hold a step, so
+//     a rate-limit episode costs holes, as before, never the limit on every
+//     step.
 //
 // MODULE FORMAT: CommonJS on purpose, like ui/autoTabSelector.js, so
 // test/radarFrameStack.test.js runs the real module under `node --test`.
@@ -298,13 +318,119 @@ function keepsRadarHold({ held, targetPath, windowActive, source, zoom }) {
     && radarDrawnAtZoom(zoom);
 }
 
+/**
+ * Longest time playback stays on a frame, past the moment its step was
+ * due, because the next frame's tiles are not in. Measured cold loads of
+ * one frame: 0.4 to 1.0 s on a Pi 4 from LibreWXR's public instance, up to
+ * 2.0 s for the four frames a press on play mounts at once. Past the
+ * limit the step is taken on whatever has arrived, as every step was
+ * before.
+ */
+const RADAR_STEP_MAX_WAIT_MS = 2_500;
+
+/**
+ * How often a step that is due asks again whether the next frame is in.
+ * This timer runs only while a frame is late, RADAR_STEP_MAX_WAIT_MS at
+ * most per step.
+ */
+const RADAR_STEP_POLL_MS = 50;
+
+/**
+ * How far the tiles of one mounted frame layer are, as playback needs it.
+ * "loading" while a tile whose request is out has not answered, or while
+ * the last tile to arrive is still inside Leaflet's fade
+ * (RADAR_HOLD_SETTLE_MS: stepping onto the layer then would fade that tile
+ * in over the map). "ready" otherwise, which includes a layer that draws
+ * nothing at this zoom, a tile that failed (Leaflet counts it as loaded;
+ * its retry belongs to the cooldown) and a tile the cooldown holds back
+ * with no request out (up to 65 s: waiting for it would hold every step
+ * of a rate-limit episode at the limit).
+ *
+ * @param {object} input - The layer's state, read by the layer itself.
+ * @param {boolean} input.onMap - The layer has been added to the map.
+ * @param {boolean} input.drawn - The layer draws tiles at the map's zoom.
+ * @param {Array<{loadedAt: ?number, requested: boolean}>} input.tiles - The tiles of the view: when each
+ *   finished loading (ms, Leaflet's clock; null while it has not) and whether its request is out.
+ * @param {number} input.now - Current time, on the same clock as `loadedAt`.
+ * @param {number} [input.settleMs] - Time a tile needs after loading before the layer is shown.
+ * @returns {"ready"|"loading"} The layer's state.
+ */
+function frameLoadState({ onMap, drawn, tiles, now, settleMs = RADAR_HOLD_SETTLE_MS }) {
+  if (!onMap) return "loading";
+  if (!drawn) return "ready";
+  let newest = -Infinity;
+  for (const tile of tiles) {
+    if (tile.loadedAt == null) {
+      if (tile.requested) return "loading";
+    } else if (tile.loadedAt > newest) {
+      newest = tile.loadedAt;
+    }
+  }
+  return now - newest < settleMs ? "loading" : "ready";
+}
+
+/**
+ * Whether a playback step that has come due is taken now. It is when the
+ * next frame's layer is ready, and when the wait has reached its limit.
+ * It is also when no layer shows the next frame and at most one radar
+ * layer is on the map: the window is inactive (playback under a hidden
+ * timeline), nothing is preloaded and the step is a url change, as it
+ * always was. With several layers on the map, a next frame no layer shows
+ * yet is a slot whose url change has not been applied: wait for it.
+ *
+ * @param {object} input - What the step sees.
+ * @param {"ready"|"loading"|"absent"} input.nextFrame - State of the next frame's layer ("absent": no layer on the map shows it).
+ * @param {number} input.layersOnMap - Radar frame layers currently on the map.
+ * @param {number} input.lateMs - Time since the step was due.
+ * @param {number} [input.maxWaitMs] - Longest wait.
+ * @returns {boolean} True to step onto the next frame.
+ */
+function playbackStepAdvances({ nextFrame, layersOnMap, lateMs, maxWaitMs = RADAR_STEP_MAX_WAIT_MS }) {
+  if (nextFrame === "ready") return true;
+  if (nextFrame === "absent" && layersOnMap <= 1) return true;
+  return lateMs >= maxWaitMs;
+}
+
+/**
+ * When the step after the one just taken is due. A step taken on time, or
+ * late by no more than a quarter of the step (a busy main thread), keeps
+ * the beat: the delay does not add up over a loop. A step that waited for
+ * its frame starts the beat again from now, at the pace that frame showed
+ * the network can hold: the time it took from entering the window to
+ * being shown, shared over the RADAR_PRELOAD_REACH steps a frame has to
+ * load. With the plain beat instead, every other step of a cold pass
+ * waited and the pass limped (250 ms, 700 ms, 250 ms, 800 ms at 4×,
+ * measured 2026-12-29); paced like this it settles on an even, slower
+ * step, and is back on the chosen speed at the first frame that is in
+ * when its step is due. The slower step is bounded, so one frame that
+ * hit the limit does not stall the frames after it.
+ *
+ * @param {object} input - The step just taken.
+ * @param {number} input.due - When it was due.
+ * @param {number} input.now - When it was taken.
+ * @param {number} input.stepMs - Time between two steps at the chosen speed.
+ * @param {number} input.requestedAt - When the frame just shown entered the window (the step taken
+ *   RADAR_PRELOAD_REACH steps earlier, or the start of playback).
+ * @returns {number} When the next step is due, on the same clock.
+ */
+function nextStepDue({ due, now, stepMs, requestedAt }) {
+  if (now - due <= stepMs / 4) return due + stepMs;
+  const paced = (now - requestedAt) / RADAR_PRELOAD_REACH;
+  return now + Math.min(Math.max(stepMs, paced), stepMs + RADAR_STEP_MAX_WAIT_MS / 2);
+}
+
 module.exports = {
   RADAR_PRELOAD_REACH,
   RADAR_SLOT_COUNT,
   RADAR_MAX_ZOOM,
   RADAR_HOLD_SETTLE_MS,
   RADAR_HOLD_DEADLINE_MS,
+  RADAR_STEP_MAX_WAIT_MS,
+  RADAR_STEP_POLL_MS,
   NO_SLOTS,
+  frameLoadState,
+  playbackStepAdvances,
+  nextStepDue,
   framesToMount,
   assignSlots,
   withHeldFrame,

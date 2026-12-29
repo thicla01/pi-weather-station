@@ -305,6 +305,15 @@ Chromium kiosks only):
   arrive cold (first step off "now", a jump, a refresh during playback). [any app] Status:
   `ui/radarFrameStack.js`, `test/radarFrameStack.test.js`; CHANGELOG 3.3.2 › Fixed, "The radar no
   longer goes blank when a new RainViewer frame arrives" (PR 402).
+- **A preload counted in steps is not a time: an animation that flips onto preloaded images asks
+  whether the next one is in before it steps**, with a maximum wait. Two steps ahead is 2 s at 1×
+  and 500 ms at 4×; tiles from the network took 0.4 to 1.0 s a frame on a Pi 4, and 13 of the first
+  18 steps of a playback started cold showed an incomplete frame (kiosk measurement, Pi 4,
+  1920×1080, 2026-12-28, one run). Count as cold every start after a change of zoom, position or
+  source, and every start on a source whose tiles are cached for less time than the kiosk rests.
+  Read what the browser really stored (the cached copy's own `cache-control`), not what the
+  upstream sends for an older image. [any app] Status: `ui/radarFrameStack.js`
+  (`playbackStepAdvances`), `test/radarFrameStack.test.js`; not measured on a Pi.
 
 ## Animation and motion
 
