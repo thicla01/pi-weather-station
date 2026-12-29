@@ -510,6 +510,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   "Dependency batch of 2026-12-19". CI only: nothing changes on a Pi. (PR #480)
 
 ### Changed (dependency maintenance, 2026-12)
+- **`zod` 4.4.3 → 4.6.7 in the client lockfile, and the two unused `livereload` packages
+  dropped, 2026-12-29 (Dependabot alerts 75 and 89).** Two high advisories that GitHub had
+  dismissed automatically as development dependencies; no Dependabot PR had come for either.
+  - **`zod` (alert 75, GHSA-mrhx-c7xc-m3w5, fixed in 4.6.6).** The fix is inside the range its
+    parent asks for (`eslint-plugin-react-hooks` 7.1.1: `^3.25.0 || ^4.0.0`), so the lockfile
+    alone takes it: one entry changes, to 4.6.7, the latest release (2026-10-12, one
+    version-bump commit after 4.6.6). In this client only the lint plugin loads the package
+    (`require('zod/v4')`); the React Compiler carries its own copy. **No client bundle
+    rebuild:** rebuilt under Node 24 from an emptied `dist`, with 4.4.3 and then with 4.6.7,
+    the thirteen files are byte-identical to the committed ones. The lint was compared as well,
+    since a plugin that no longer works also reports nothing: five files of deliberate
+    violations give the same 155 messages before and after (nine `react-hooks` rules among
+    them), the resolved configuration is identical (201 rules, 153 active) and `client/src`
+    stays at 0 errors and 0 warnings. `npm audit signatures` on the client: 715 registry
+    signatures and 220 attestations verified.
+  - **`ws` (alert 89, GHSA-37g9-w4hg-h9qr, fixed in 8.23.0).** It came with `livereload`, one
+    of the root's two development dependencies; the other was `connect-livereload`. Both were
+    named only in a commented-out "dev only" block of `server/index.js`. The two packages and
+    that block are removed. The root lockfile loses seven entries, all development ones
+    (`chokidar`, `connect-livereload`, `livereload`, `livereload-js`, `opts`, `readdirp`,
+    `ws`); the 106 others are unchanged, and nothing in `server/`, `tools/`, `test/` or
+    `deploy/` requires any of the seven. The root has no development dependency left.
+
+  Nothing changes in what a Pi runs: the in-app updater installs with `--omit=dev`.
+  `deploy/install.sh` installs with a plain `npm ci`, so a Pi set up or re-installed with it
+  had the seven packages on disk, unloaded, until its next in-app update (read in the two
+  scripts, not checked on a Pi); an install made from now on no longer gets them. 1 699 tests.
 - **Dependency maintenance, 2026-12-28.** The weekly Dependabot run opened three PRs. Two are
   taken, with the **client bundle rebuilt** (one file, +752 bytes); **the third is left out,
   because it would change the minifier of the whole kiosk bundle**. Each PR was verified in a
