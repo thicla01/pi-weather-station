@@ -76,7 +76,7 @@ Same numbering and substance as CLAUDE.md › Kiosk performance.
 - **Why.** The 7" overlay layout (PR 455) replaced a grid whose map column resized at every switch.
   Against master on a Pi 4 with the 7" panel, three interleaved sessions, 279 verdicts on view
   openings and closings: 166 better, 77 equal, 36 worse, closings never worse, yet the count did not
-  pass under its own rule (CHANGELOG [Unreleased] › Changed, "On the 7" screen the radar now fills
+  pass under its own rule (CHANGELOG 3.4.0 › Changed, "On the 7" screen the radar now fills
   the screen…"). Measured as a package: the map resize's own share is not isolated. A colour
   transition repaints at every frame: 0.15 s of `background` on a dock button cost 8 + 7 dock
   rasterisations (bench trace, Pi 4 with the 7" panel, October 2026). The 300 ms, and the shell's
@@ -104,7 +104,7 @@ Same numbering and substance as CLAUDE.md › Kiosk performance.
   clip layer (a Skia `saveLayer`), one per box. With opaque borders, master opened the forecast and
   Conditions views in 88 ms against 104 ms (tap to next frame), and the GPU's load fell from 8.6 to
   6.2 % (bench measurement, Pi 4 with the 7" panel, October 2026). Clip layers (Mac, headless
-  Chrome): glance 16 → 11, Conditions 12 → 2 (CHANGELOG [Unreleased] › Performance, "The cards
+  Chrome): glance 16 → 11, Conditions 12 → 2 (CHANGELOG 3.4.0 › Performance, "The cards
   on the Pi rail no longer each cost an offscreen layer", PR 408); the next step, PR 415, left the
   composited layers unchanged.
   An opaque fill under text puts that text in its own layer (Chromium's LCD-text rule on Linux at a
@@ -177,7 +177,7 @@ Same numbering and substance as CLAUDE.md › Kiosk performance.
 - **Why.** Raspberry Pi OS adds that flag to every Chromium launch. It cost 14 to 20 ms on the Pi 4
   and 29 to 36 ms on the Pi 3B in every frame that opens a view (bench traces, October 2026);
   kiosks without it missed 12 to 26 % fewer frames during view switches, on a Pi 4 and a Pi 3B,
-  runs interleaved (CHANGELOG [Unreleased] › Performance, "The Chromium kiosk no longer keeps an
+  runs interleaved (CHANGELOG 3.4.0 › Performance, "The Chromium kiosk no longer keeps an
   accessibility tree for every page", PR 405). The opening delay (tap to next frame) showed no
   readable gain on the Pi 4 (bench measurement, Pi 4 with the 7" panel, October 2026): the gain is
   in missed frames. A 180° software rotation drops a Pi 3B's radar loop from ~59 to ~5 frames per
@@ -219,7 +219,7 @@ Same numbering and substance as CLAUDE.md › Kiosk performance.
 - **Rule.** A performance regression that shows nothing in the build, the lint or the console
   becomes a text guard in `test/`, or a build failure.
 - **Why.** The React Compiler skipped 25 functions in 21 files without a word, from PR 318 until
-  the Babel 8 shim (CHANGELOG [Unreleased] › Performance, "The React Compiler now compiles the 25
+  the Babel 8 shim (CHANGELOG 3.4.0 › Performance, "The React Compiler now compiles the 25
   components and hooks it had been skipping without a word"); `panicThreshold: "all_errors"` now
   fails the build. `test/contextNarrowing.test.js` and `test/opaqueTokens.test.js` open on the same
   reason: no build, lint or console signal, the kiosk is just slower.
@@ -377,7 +377,7 @@ build; `test/contextNarrowing.test.js`).
   changes, the 7" shell prototype's Conditions click handler took 6 ms against 11 for the control,
   master's grid layout of the time (bench measurement, Pi 4 with the 7" panel, October 2026).
   [any app] Status: `test/contextNarrowing.test.js`; CHANGELOG 3.1.0, "The AppContext is split
-  into seven frequency-grouped slices…", and [Unreleased] › Changed, "On the 7" screen the radar
+  into seven frequency-grouped slices…", and 3.4.0 › Changed, "On the 7" screen the radar
   now fills the screen…" (LayoutPi's state in its own context).
 - **In a repeated animation step and in the click path, no forced layout read** (`offsetWidth`,
   `getBoundingClientRect`) and no new layer: reuse the existing ones. Read `matchMedia` and
@@ -396,7 +396,7 @@ build; `test/contextNarrowing.test.js`).
   The adoption cut animation CPU by 37 % on a Pi 3B playing a storm (bench measurement, Pi 3B,
   indicative, August 2026; ROADMAP, "React Compiler adoption"); on a Pi 4 with the 7" panel (one
   bench session, October 2026), compiling the last seven functions made a toggle's click handler
-  ~1.5 ms faster and left missed frames unchanged (CHANGELOG [Unreleased] › Performance, "The React
+  ~1.5 ms faster and left missed frames unchanged (CHANGELOG 3.4.0 › Performance, "The React
   Compiler now also compiles the seven functions that were opted out of it"). [any app] Status:
   CLAUDE.md › Client build, `test/reactCompilerGuards.test.js`; the `react-hooks/purity` lint
   rule, an error in the build, flags a direct `Date.now()` in render (CHANGELOG 3.2.0, "Client lint
@@ -437,12 +437,12 @@ build; `test/contextNarrowing.test.js`).
   default location): serve it, even stale, and refresh it in the background, one refresh at a time,
   pausing after a failure (longer after a 429), never retrying a 429. With the cache expired and
   ipapi.co answering 429, page loads took ~25.5 s instead of ~11 s (seen on one kiosk, November
-  2026; CHANGELOG [Unreleased] › Fixed, "A kiosk no longer waits ~15 s at every page load…"). Not
+  2026; CHANGELOG 3.4.0 › Fixed, "A kiosk no longer waits ~15 s at every page load…"). Not
   for data that misleads when stale (alerts, current weather). [any app] Status:
   `test/geolocationCtrl.test.js`.
 - **Load a heavy server dependency at its first real use, not at start-up.** The Anthropic SDK made
   the server listen ~160 ms later with ~17 MB more RSS (Mac, Node 22, median of 5 starts; CHANGELOG
-  [Unreleased] › Performance, "The server loads the Anthropic SDK on its first Claude call…"). The
+  3.4.0 › Performance, "The server loads the Anthropic SDK on its first Claude call…"). The
   Pi's gain is not measured. [any app] Status: `test/aiSummaryLazySdk.test.js`.
 - **Keep every stylesheet behind the production build's comment strip; here, don't import a new
   one through an inline `!style-loader!css-loader!` request**: it bypasses the production comment
@@ -455,7 +455,7 @@ build; `test/contextNarrowing.test.js`).
   page load or when new content arrives; a paint warm-up shows the element at opacity 0.001, one
   frame per host. No periodic rerun without a measured failure. A tap that falls in one waits: the
   alert view's style warm-up lasts 55–108 ms on a Pi 4 with the 7" panel (76 runs, median 78 ms;
-  CHANGELOG [Unreleased] › Changed, "On the 7" screen the radar now fills the screen…"), the bound
+  CHANGELOG 3.4.0 › Changed, "On the 7" screen the radar now fills the screen…"), the bound
   of that unmeasured wait. The code doesn't check "not during playback". [7" shell] Status:
   `ui/sheetWarmup.js`, `ui/styleWarmup.js`, `test/sheetWarmup.test.js`, `test/styleWarmup.test.js`.
 - **A web font that finishes loading clears Chromium's whole style cache**: work that fills that
@@ -466,7 +466,7 @@ build; `test/contextNarrowing.test.js`).
 ## Network and server
 
 Outbound timeouts and `server/networkDefaults.js` are in CLAUDE.md › Key Conventions › Server (a
-busy event loop dropped connection attempts after Node's 250 ms: CHANGELOG [Unreleased] › Fixed, "An
+busy event loop dropped connection attempts after Node's 250 ms: CHANGELOG 3.4.0 › Fixed, "An
 upstream request no longer dies after 250 ms…", PR 448). Fetching only what the displayed point
 needs is rule 5.
 
@@ -513,7 +513,7 @@ needs is rule 5.
   purpose: about 48 requests a day when it fails all day; sun times, which don't yet tell a 4xx
   apart: 30 s, 2 min and 5 min, then the hourly poller). Without it the Pi 3B on the bench showed
   the day palette at midnight (PR 449), and two kiosks of the fleet showed coordinates instead of
-  a place name (CHANGELOG [Unreleased] › Fixed). Current weather isn't covered yet (ROADMAP, "Still
+  a place name (CHANGELOG 3.4.0 › Fixed). Current weather isn't covered yet (ROADMAP, "Still
   open" under "A failed sun-times refresh erases the good values…"). [any app] Status:
   `test/sunTimes.test.js`, `test/placeLookup.test.js`.
 
@@ -525,7 +525,7 @@ Rule 6 above (browser flags, rotation). Also:
   2 requests a second; another shared quota sets its own size), then read the log's non-200
   `[service]` lines and the data on each screen: a green health chip doesn't prove each datum
   arrived. Ten kiosks relaunched within 5 s; two were answered 429 by LocationIQ and showed
-  coordinates (CHANGELOG [Unreleased] › Fixed, "The place name comes back by itself after a failed
+  coordinates (CHANGELOG 3.4.0 › Fixed, "The place name comes back by itself after a failed
   lookup"). The page now retries; the rule still holds for every shared quota. [process]
   Status: not in the repository (the maintainer's deployment recipe).
 - **Every systemd unit that restarts on failure says how its retries end**: a start limit
