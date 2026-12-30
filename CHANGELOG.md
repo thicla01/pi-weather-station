@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-30
+
 ### Added
 - **LibreWXR: snow in colours of its own, with a snow bar in the legend, as soon as the instance
   offers them.** The LibreWXR layer draws snow in the rain colours, because scheme 2's snow colours
@@ -1307,6 +1309,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     certificate, and a Pi. A wrong refusal would stop a kiosk from saving its settings and from
     updating in place. The header values the scratch pages sent were not recorded: "cross-site"
     and "same-site" are what the Fetch Metadata specification says for those two origins.
+  - **Checked since, before the merge (2026-12-28):** two Raspberry Pi kiosks ran the branch for
+    nine minutes, on Chromium 156 and `https://localhost:8443` with the self-signed certificate.
+    After a page reload on each, the server had counted the page's `POST /api/kiosk-location` and
+    logged no `[security] BLOCKED` line, and the localhost-only Debug button was shown. On one of
+    them, map moves, two settings changes and brightness changes made on the screen were all
+    accepted, with no refusal logged. Still not verified: Firefox and Safari.
   - **Not covered: DNS rebinding.** A page whose host name is re-pointed at `127.0.0.1` is
     same-origin for the browser, and its `Origin` equals its `Host`. Over HTTPS the certificate
     does not match such a name; the cleartext fallback on `127.0.0.1:8080` and a browser told to
