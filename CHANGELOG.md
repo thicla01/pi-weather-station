@@ -7,6 +7,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed (dependency maintenance, 2026-12)
+- **`minimatch` 11.0.11 → 11.0.25 in the client lockfile, 2026-12-30 (Dependabot alert 101).**
+  GHSA-p9q2-3w37-w9wr (medium, published 2026-12-30): a crafted glob pattern makes `minimatch`
+  11.0.0 to 11.0.24 spend seconds of CPU compiling it. No Dependabot PR had come four hours after
+  the alert. The package is a development dependency of the client, under `eslint-plugin-jsdoc` →
+  `@typescript-eslint/utils` → `@typescript-eslint/typescript-estree`, which asks for `^11.0.1`,
+  so the lockfile alone takes the fix. **Three entries move**, to the smallest versions that fix
+  it, because 11.0.25 asks for newer versions of its own two dependencies: `minimatch` 11.0.11 →
+  11.0.25, `brace-expansion` 5.1.0 → 5.1.6 (the copy nested under `typescript-estree`) and
+  `@isaacs/nonrecursive-glob-match` 1.1.0 → 1.1.13. `npm update` would have taken 11.0.31,
+  published the day before; the entries were edited by hand and npm rewrites the lockfile
+  identically. The other copy, `minimatch` 3.1.5 under ESLint, is outside the affected range.
+  **No client bundle rebuild:** rebuilt under Node 24 from an emptied `dist`, before and after,
+  the thirteen files are byte-identical to the committed ones. The lint was compared as well:
+  `eslint src` gives 129 files, 0 errors, 0 warnings and the same 286 suppressions, and five
+  files of deliberate violations give the same 155 messages. Our lint never loads this copy of
+  `minimatch`: with a stub that throws in its place, the same lint runs unchanged and the stub is
+  never required (`typescript-estree` only requires it in its project service). Nothing changes
+  on a Pi: the client's packages are never installed there, and the root lockfile has no
+  `minimatch`.
+
 ## [3.4.0] - 2026-12-30
 
 ### Added
