@@ -7,6 +7,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **A tap just beside the radar-focus square no longer moves the station's location.** The square
+  under the zoom buttons (LayoutPi and LayoutDesktop) is a 40 px target floating over the live
+  map, where any tap moves the location. On a 10.1" touch kiosk, five taps in a row meant for it
+  landed on its bottom or right edge, or 3 to 4 px outside (positions worked back from the
+  location jumps in `server.log`): each moved the location instead of toggling the focus, and
+  each cost three Tomorrow.io requests, enough to use up the key's hourly quota. The button now
+  has a transparent touch target wider than the square it draws: 16 px past its right and bottom
+  borders, and left to the map's edge (`WeatherMap/styles.css`, `.radar-focus-btn::after`). A tap
+  there toggles the focus. Upward it takes the gap under the zoom pair on LayoutDesktop (10 of
+  its 12 px) and nothing on LayoutPi, where the zoom pair ends 2 px above the square; the zoom
+  buttons' own targets are unchanged (a tap just beside them still moves the location). The square looks the same; `test/radarFocusHitArea.test.js` pins the target.
+
 ### Changed (dependency maintenance, 2026-12)
 - **`minimatch` 11.0.11 → 11.0.25 in the client lockfile, 2026-12-30 (Dependabot alert 101).**
   GHSA-p9q2-3w37-w9wr (medium, published 2026-12-30): a crafted glob pattern makes `minimatch`

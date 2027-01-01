@@ -14,7 +14,11 @@ const readNotHidden = () => false;
 
 /**
  * Radar-focus toggle — the standalone 40 × 40 px button under the zoom
- * stack (v3.1 Phase 3). Tapping it hides HeroBand and the right rail so
+ * stack (v3.1 Phase 3). Its touch target is wider than the square it
+ * draws (styles.css `.radar-focus-btn::after`: 16 px past the right and
+ * bottom borders, left to the map's edge, and up to 2 px under the zoom
+ * pair), because a tap that misses
+ * it lands on the map and moves the station's location. Tapping it hides HeroBand and the right rail so
  * the radar fills the viewport; tapping again restores them. Rendered
  * as a plain absolutely-positioned button over the map (same overlay
  * pattern as RadarTimeline / RadarLegend), replacing the previous
