@@ -1156,6 +1156,28 @@
   height: 18px;
 }
 
+/* The button's touch target, wider than the 40 px square it draws. The
+ * square floats over the live map, where a tap moves the station's
+ * location: a finger landing a few px beside it (seen on a 10.1" kiosk,
+ * 2027-01: five taps in a row on its bottom or right edge, or 3 to 4 px
+ * out) moved the location each time, three Tomorrow.io requests apiece,
+ * instead of toggling the focus. This transparent box belongs to the
+ * button, so a tap in it is the button's: 16 px past its right and bottom
+ * borders, and left to the map's edge. Nothing upward: the zoom pair ends
+ * 2 px above the square on LayoutPi, and its own targets stay whole.
+ * `touch-action` as on the button (a touch here never starts a map
+ * gesture). When the overlay shell hides the button (`inert`, below), this
+ * box goes with it. */
+.radar-focus-btn.radar-focus-btn::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: -17px;
+  bottom: -17px;
+  left: calc(-1px - var(--c-edge-gap, 16px));
+  touch-action: manipulation;
+}
+
 .radar-focus-btn.radar-focus-btn:active {
   background: var(--c-accent-soft, rgba(184, 90, 24, 0.18));
   color: var(--c-accent, #b85a18);
