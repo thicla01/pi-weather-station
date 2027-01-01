@@ -1163,15 +1163,17 @@
  * out) moved the location each time, three Tomorrow.io requests apiece,
  * instead of toggling the focus. This transparent box belongs to the
  * button, so a tap in it is the button's: 16 px past its right and bottom
- * borders, and left to the map's edge. Nothing upward: the zoom pair ends
- * 2 px above the square on LayoutPi, and its own targets stay whole.
- * `touch-action` as on the button (a touch here never starts a map
- * gesture). When the overlay shell hides the button (`inert`, below), this
- * box goes with it. */
+ * borders, left to the map's edge, and 10 px upward, which leaves 2 px
+ * below the zoom pair (it ends 12 px above the square here), whose own
+ * targets stay whole. On LayoutPi the square sits 2 px under the zoom
+ * pair, so nothing is added upward there (the rule after the button's
+ * LayoutPi offset, below). `touch-action` as on the button (a touch here
+ * never starts a map gesture). When the overlay shell hides the button
+ * (`inert`, below), this box goes with it. */
 .radar-focus-btn.radar-focus-btn::after {
   content: "";
   position: absolute;
-  top: 0;
+  top: -11px;
   right: -17px;
   bottom: -17px;
   left: calc(-1px - var(--c-edge-gap, 16px));
@@ -1192,6 +1194,11 @@
 
 :global(.ambientRoot[data-layout="pi"]) .radar-focus-btn {
   top: 100px;
+}
+
+/* LayoutPi: no room above the square (see the touch target above). */
+:global(.ambientRoot[data-layout="pi"]) .radar-focus-btn::after {
+  top: 0;
 }
 
 /* Confirmation toast for the focus toggle — reuses the app's toast

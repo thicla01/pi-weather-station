@@ -21,7 +21,7 @@ const decl = (block, prop) => {
   return m ? m[1].trim() : null;
 };
 
-test("radar focus: the button's touch target reaches 16 px past its right and bottom borders and left to the map's edge, never upward", () => {
+test("radar focus: the button's touch target reaches 16 px past its right and bottom borders, left to the map's edge, and upward only where the zoom pair leaves room", () => {
   const button = body(".radar-focus-btn.radar-focus-btn");
   assert.equal(decl(button, "position"), "absolute", "the target's containing block is the button");
   assert.equal(decl(button, "width"), "40px");
@@ -36,8 +36,12 @@ test("radar focus: the button's touch target reaches 16 px past its right and bo
   // To the map's edge on the left: the button's own left offset, plus its border.
   assert.equal(decl(button, "left"), "var(--c-edge-gap, 16px)");
   assert.equal(decl(target, "left"), "calc(-1px - var(--c-edge-gap, 16px))");
-  // Nothing upward: on LayoutPi the zoom pair ends 2 px above the square.
-  assert.equal(decl(target, "top"), "0");
+  // Upward: the zoom pair (16 px from the top, 82 px tall with its border) ends at 98 px. Off LayoutPi the square
+  // starts at 110 px: 10 px more, which leaves 2 px under the zoom pair. On LayoutPi it starts at 100 px: nothing.
+  assert.equal(decl(button, "top"), "110px");
+  assert.equal(decl(target, "top"), "-11px");
+  assert.equal(decl(body(':global(.ambientRoot[data-layout="pi"]) .radar-focus-btn'), "top"), "100px");
+  assert.equal(decl(body(':global(.ambientRoot[data-layout="pi"]) .radar-focus-btn::after'), "top"), "0");
   assert.equal(decl(target, "touch-action"), "manipulation");
   // It paints nothing and takes no layer.
   for (const prop of ["background", "background-color", "border", "box-shadow", "will-change", "backdrop-filter", "opacity", "z-index"]) {

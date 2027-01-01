@@ -16,9 +16,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   each cost three Tomorrow.io requests, enough to use up the key's hourly quota. The button now
   has a transparent touch target wider than the square it draws: 16 px past its right and bottom
   borders, and left to the map's edge (`WeatherMap/styles.css`, `.radar-focus-btn::after`). A tap
-  there toggles the focus. Nothing is added upward: the zoom pair ends 2 px above the square on
-  LayoutPi, and the zoom buttons' own targets are unchanged (a tap just beside them still moves
-  the location). The square looks the same; `test/radarFocusHitArea.test.js` pins the target.
+  there toggles the focus. Upward it takes the gap under the zoom pair on LayoutDesktop (10 of
+  its 12 px) and nothing on LayoutPi, where the zoom pair ends 2 px above the square; the zoom
+  buttons' own targets are unchanged (a tap just beside them still moves the location). The square looks the same; `test/radarFocusHitArea.test.js` pins the target.
 
 ### Changed (dependency maintenance, 2026-12)
 - **`minimatch` 11.0.11 → 11.0.25 in the client lockfile, 2026-12-30 (Dependabot alert 101).**
