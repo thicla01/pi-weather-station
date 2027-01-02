@@ -42,16 +42,15 @@
    * menu's full-screen tap-catching backdrop (DockOverflowMenu, also
    * `position: fixed`) to the dock's box, letting taps meant to close
    * the menu reach the map. */
-  /* v2.16.5: reverted v2.16.2's safe-area-bottom padding. In iOS
-   * PWA standalone, `100dvh` < physical screen height, so the
-   * extra padding extended into a zone that the page doesn't
-   * actually paint — it landed in iOS's reserved area below the
-   * page bounds. v2.16.3's body bg fix covers that gap now (the
-   * palette bg fills any uncovered region). Keeping the symmetric
-   * 8 px top/bottom lets the dock icons sit at the real bottom of
-   * the visible page instead of getting pushed up by a buffer
-   * that never rendered. Side paddings keep the safe-area
-   * coverage in case landscape notches reach the controls. */
+  /* No bottom safe-area padding. v2.16.2 added one and v2.16.5 took it
+   * out: in a web app installed on an iOS home screen the page then
+   * stopped short of the screen's bottom edge, so the padding only pushed
+   * the icons up. Since 2027-01 the page reaches that edge there
+   * (styles/main.css, `--app-height`); the dock still takes no bottom
+   * inset: on the iPad and the iPhone it was checked on, its icons were
+   * judged fine where they are (ROADMAP.md, Technical debt). Side
+   * paddings keep the safe-area coverage in case landscape notches reach
+   * the controls. */
   padding:
     8px
     max(14px, env(safe-area-inset-right))

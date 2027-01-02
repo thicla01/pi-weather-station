@@ -161,3 +161,15 @@
     transform var(--pi-overlay-out-duration, 0ms) var(--pi-shell-easing, ease-out),
     visibility 0s linear var(--pi-overlay-out-duration, 0ms);
 }
+
+/* In a web app installed on an iOS / iPadOS home screen (styles/main.css
+ * has the gate's story), the chip on the full-screen radar of LayoutPi and
+ * LayoutDesktop starts below the status bar, like the zoom pair. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    :global(.ambientRoot[data-layout="pi"]) .banner.banner,
+    :global(.ambientRoot[data-layout="desktop"]) .banner.banner {
+      top: calc(16px + env(safe-area-inset-top, 0px));
+    }
+  }
+}

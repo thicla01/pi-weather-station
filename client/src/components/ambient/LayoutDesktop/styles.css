@@ -8,7 +8,7 @@
 .layout {
   position: relative;
   width: 100%;
-  height: 100dvh;
+  height: var(--app-height, 100dvh);
   background-color: var(--c-bg);
   color: var(--c-text);
   font-family: "Geist", system-ui, -apple-system, sans-serif;
@@ -188,4 +188,16 @@
 .layout.focused .heroSlot,
 .layout.focused .rail {
   display: none;
+}
+
+/* In a web app installed on an iOS / iPadOS home screen the page runs under
+ * the status bar (`black-translucent`; styles/main.css has the gate's
+ * story): the hero band and the rail start below it. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    .heroSlot,
+    .rail {
+      top: calc(var(--c-edge-gap) + env(safe-area-inset-top, 0px));
+    }
+  }
 }

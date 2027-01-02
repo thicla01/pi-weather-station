@@ -37,7 +37,7 @@
   grid-template-columns: 1fr 300px;
   grid-template-rows: 1fr auto;
   width: 100%;
-  height: 100dvh;
+  height: var(--app-height, 100dvh);
   box-sizing: border-box;
   /* v3.2: the mockup frames each surface (map · rail · dock) as a rounded
    * card inset from the screen edges with gutters between them. The gap +
@@ -1267,7 +1267,7 @@
   top: 0;
   left: 0;
   width: 100vw;
-  height: 100dvh;
+  height: var(--app-height, 100dvh);
 }
 
 /* The press tint (usePressTint): a view trigger touched by the finger takes
@@ -1285,3 +1285,24 @@
   background-color: var(--c-accent-soft);
 }
 
+
+/* In a web app installed on an iOS / iPadOS home screen the page runs under
+ * the status bar (`black-translucent`; styles/main.css has the gate's
+ * story). The rail frame starts below it and gives up the same height; the
+ * view sheet keeps the screen's full height and pads its content instead.
+ * `--pi-rail-top` itself stays 10 px (piShellGeometry.SHELL_GEOMETRY.railTop):
+ * the cleared map zone and the marker's place in it are unchanged. The
+ * selectors carry `.ambientRoot` so the base rules stay the only ones of
+ * their exact selector (test/piShellGeometry.test.js reads each as "the one
+ * rule"). */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    :global(.ambientRoot) .layout[data-pi-shell] .railFrame {
+      top: calc(var(--pi-rail-top) + env(safe-area-inset-top, 0px));
+      max-height: calc(100% - var(--pi-rail-top) - env(safe-area-inset-top, 0px) - var(--c-dock-height) - var(--pi-rail-dock-gap));
+    }
+    :global(.ambientRoot) .layout[data-pi-shell] .sheet {
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+  }
+}
