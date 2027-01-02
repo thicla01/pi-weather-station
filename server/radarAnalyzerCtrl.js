@@ -1529,6 +1529,12 @@ module.exports = {
     isZoomPlaceholderPng,
     readPixelIntensity,
     rainViewerTileUrl,
+    // For tools/compare-radar-sources.js, which probes another source's
+    // tiles at the very points the analyzer reads.
+    offsetLatLon,
+    latLonToTilePixel,
+    RADAR_GEOMETRY,
+    TIER_HYSTERESIS_N,
     DBZ_LEVEL_FLOORS,
     OFF_PALETTE_REJECT_PIXELS,
     ZOOM,
