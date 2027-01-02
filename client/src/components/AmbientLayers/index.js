@@ -85,6 +85,11 @@ const AmbientLayers = () => {
   // so the gap blends with the dock instead of looking like a black
   // stripe under it. Other palettes use `palette.bg` directly since
   // the contrast is subtle enough to be invisible.
+  //
+  // 2027-01: in an installed iOS web app the page now reaches the
+  // screen's bottom edge (`--app-height`, styles/main.css), so there is
+  // no uncovered zone left on the iPad it was checked on. This paint
+  // stays as the fallback wherever the page still stops short.
   const bodyBg = tod === "nightRed" ? "#270c0c" : palette.bg;
   useEffect(() => {
     const prevBody = document.body.style.backgroundColor;

@@ -19,9 +19,10 @@
 
 .layout {
   /* Full-viewport column. The root `.ambientRoot .container` already
-   * sets `height: 100dvh` so the layout fills the visible area on
-   * mobile browsers (where dvh accounts for the address bar's
-   * dynamic showing/hiding). */
+   * sets the app height (`--app-height`: `100dvh`, which accounts for a
+   * mobile browser's address bar showing and hiding; `100vh` in a web app
+   * installed on an iOS home screen, styles/main.css) so the layout fills
+   * the visible area. */
   position: relative;
   width: 100%;
   height: 100%;

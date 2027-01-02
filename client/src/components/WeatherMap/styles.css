@@ -1628,3 +1628,20 @@
   max-width: var(--c-attr-max-width, none);
   text-align: right;
 }
+
+/* In a web app installed on an iOS / iPadOS home screen (styles/main.css
+ * has the gate's story), the focus square and its toast follow the zoom
+ * pair below the status bar (ui/reset.css has the zoom pair's rule). Kept
+ * out of the base rules, which test/radarFocusHitArea.test.js pins. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    :global(.ambientRoot[data-layout="desktop"]) .radar-focus-btn.radar-focus-btn,
+    :global(.ambientRoot[data-layout="desktop"]) .radar-focus-toast {
+      top: calc(110px + env(safe-area-inset-top, 0px));
+    }
+    :global(.ambientRoot[data-layout="pi"]) .radar-focus-btn.radar-focus-btn,
+    :global(.ambientRoot[data-layout="pi"]) .radar-focus-toast {
+      top: calc(100px + env(safe-area-inset-top, 0px));
+    }
+  }
+}

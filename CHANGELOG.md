@@ -7,6 +7,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **Installed on an iPad's or an iPhone's home screen, the app now fills the screen and no longer
+  runs under the status bar.** As a home-screen web app (not in a Safari tab), the page stopped
+  short of the screen's bottom edge by the height of the status bar, which left an empty band
+  under the dock (about 32 pt on an iPad Pro 13", in both orientations), while at the top the
+  zoom buttons, the hero band and the first card of the rail ran under the clock and battery
+  icons. In that mode only, the page now takes `100vh` (`--app-height`, `styles/main.css`) and
+  reaches the bottom edge, and on the Pi and desktop layouts the zoom pair, the radar focus
+  square, the hero band, the rail and the floating alert chip start below the status bar; the Pi
+  layout's view sheet pads its content. Nothing changes in a Safari tab, a desktop browser or a
+  kiosk: the rules sit behind iOS WebKit in standalone display mode, and
+  `test/iosStandaloneViewport.test.js` pins that. Seen by the maintainer on an iPad Pro 13" (both
+  orientations) and an iPhone 15 Pro Max. No zoom or tile setting is touched; in that mode the
+  map is taller by the band it gains. The dock takes no bottom inset: it now sits at the screen's
+  bottom edge.
+
 ### Changed (documentation)
 - **The README's screenshot gallery was re-shot on 3.5.0.** The fifteen v3 captures of
   `docs/screenshots` were taken again in one session at one location (Blythe, California, on the

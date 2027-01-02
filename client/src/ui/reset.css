@@ -184,6 +184,20 @@
   left: var(--c-edge-gap, 16px);
 }
 
+/* In a web app installed on an iOS / iPadOS home screen the page runs under
+ * the status bar (`black-translucent`; styles/main.css has the gate's
+ * story), so on the two layouts whose map reaches the top of the screen the
+ * zoom pair starts below it. LayoutMobile's map is a card in the column
+ * (its maximized form already clears the inset itself). */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    .ambientRoot[data-layout="pi"] .leaflet-top.leaflet-left,
+    .ambientRoot[data-layout="desktop"] .leaflet-top.leaflet-left {
+      top: calc(var(--c-edge-gap, 16px) + env(safe-area-inset-top, 0px));
+    }
+  }
+}
+
 .ambientRoot .leaflet-bar {
   border-color: var(--c-border) !important;
 }

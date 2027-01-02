@@ -10,6 +10,40 @@ body {
   font-family: "Geist", system-ui, -apple-system, sans-serif;
 }
 
+/* The height the three layout roots take (AmbientLayers `.container`,
+ * LayoutPi and LayoutDesktop `.layout`): the dynamic viewport height
+ * everywhere, except in a web app installed on an iOS / iPadOS home screen.
+ *
+ * There, with `viewport-fit=cover` and the `black-translucent` status bar
+ * (index.html), the page is laid out under the status bar, but `100dvh`,
+ * and a `height: 100%` chain from <html>, come out short by the status
+ * bar's height: an empty band stayed under the dock (about 32 pt on an
+ * iPad Pro 13", in both orientations; none in a Safari tab). `100vh` on
+ * <html>, <body> and the roots reaches the screen's bottom edge: seen on
+ * that iPad and on an iPhone 15 Pro Max, 2027-01 (ROADMAP.md, Technical
+ * debt, has what was not checked).
+ * What sits at the top of the screen then starts below
+ * `env(safe-area-inset-top)`, each in its own stylesheet, behind this same
+ * gate.
+ *
+ * The gate is iOS WebKit (`-webkit-touch-callout`) in standalone display
+ * mode: a kiosk browser, a desktop browser and a Safari tab match neither
+ * and keep `100dvh`. test/iosStandaloneViewport.test.js pins the gate and
+ * the roots. */
+:root {
+  --app-height: 100dvh;
+}
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    html, body {
+      height: 100vh;
+    }
+    :root {
+      --app-height: 100vh;
+    }
+  }
+}
+
 /* Respect the OS-level "Reduce Motion" preference (macOS / iOS
  * Accessibility → Motion, Android "Remove animations", Windows
  * "Show animations off") silently — no UI toggle in Settings, the
