@@ -61,7 +61,7 @@ import useEligibleGovAlerts from "~/hooks/useEligibleGovAlerts";
 import SourceBadge from "~/components/ambient/SourceBadge";
 import SeverityChip from "~/components/ambient/SeverityChip";
 import { useTimeOfDay } from "~/ui/hybrid";
-import { isPiMaxView, piShellVariant, priorityViewsEnabled } from "~/ui/piLayout";
+import { isPiMaxView, piShellVariant } from "~/ui/piLayout";
 import { overlayPresentation, popupAutoPanPadding, railOffsetFor } from "~/ui/piShellGeometry";
 import {
   NO_SLOTS,
@@ -367,9 +367,9 @@ function useRailOffset(shellState) {
   const { desktopRadarMaximized } = useContext(SystemContext);
   const { piRadarMaximized } = useContext(PiLayoutContext);
   const focusActive = desktopRadarMaximized || piRadarMaximized;
-  // Overlay shell: null unless LayoutPi's overlay shell passed its map
-  // state (with forcePriorityViews on, a wide window renders LayoutDesktop,
-  // which passes nothing).
+  // Overlay shell: null unless LayoutPi passed its map state (LayoutDesktop
+  // and LayoutMobile pass nothing, and `piShellVariant()` is the same
+  // constant for them).
   const shellOffset = railOffsetFor(shellState, piShellVariant());
   const shellActive = shellOffset !== null;
   const [measured, setMeasured] = useState(ZERO_RAIL_OFFSET);
@@ -1128,8 +1128,8 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
     piLayoutState,
     piScrubberOpen,
   } = useContext(PiLayoutContext);
-  // LayoutPi's overlay shell (on under the priority-views model,
-  // ui/piLayout.js piShellVariant) passes the states its chrome and its map
+  // LayoutPi's overlay shell (every LayoutPi, ui/piLayout.js
+  // piShellVariant) passes the states its chrome and its map
   // follow (LayoutPi/useShellTiming.js): the map's state can trail the
   // real piLayoutState until a view's sheet has slid in; the chrome's
   // follows it in the switch's own commit. Without the shell both are
@@ -1639,7 +1639,11 @@ const WeatherMap = ({ zoom, dark, shellChromeState, shellMapState, shellInstantR
   // the `piScrubberOpen` flag once a switch has settled, so the playhead
   // snap and the frame window below never land inside a slide; see
   // useShellTiming.)
-  const priorityActive = priorityViewsEnabled() && piLayoutState != null;
+  // The overlay shell decides, so every LayoutPi: the stacked rail of the
+  // taller panels too, since it runs under that shell (ui/piLayout.js
+  // piShellVariant). There the saved `radarTimelineVisible` preference no
+  // longer shows the timeline beside the rail.
+  const priorityActive = piShellVariant() !== null && piLayoutState != null;
   const piScrubberEngaged = shellActive ? Boolean(shellTimelineEngaged) : (piLayoutState === "min" && piScrubberOpen);
   const timelineEngaged = priorityActive
     ? piScrubberEngaged

@@ -7,6 +7,78 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- **On the taller Pi screens (the 10.1" and every other LayoutPi screen more than 540 px tall),
+  the radar now fills the whole screen, as on the 7" since 3.4.0.** These screens (800 to 1279 px
+  wide, e.g. a 10.1" panel at 1024×640 CSS px, a 1024×600 panel without display scaling) split
+  the screen into a map column and a rail column, and the map was resized at every switch. They
+  now take the 7" screen's overlay layout, with their own fuller rail:
+  - **The map is full screen and never resized.** The rail (same content as before: alerts,
+    clock, hero with feels-like, radar line, air quality, the 2×2 of wind, gust, UV and humidity,
+    the indoor block) floats over its right side, and the dock is an opaque band along the
+    bottom. Your position sits at the centre of the part of the map they leave clear, and the
+    + / − buttons zoom around it. The zoom level is unchanged.
+  - **Full-screen radar**: the rail slides out to the right and the dock down, and the map slides
+    your position back to the centre of the screen. Nothing is resized.
+  - **The forecast and the AI summary open in a sheet that slides in from the right**, 590 px
+    wide, beside a strip of live map (434 px on a 1024 px screen) centred on your position. The
+    map no longer shrinks to a frozen thumbnail.
+  - **The radar timeline now lives on the full-screen radar only**: the dock's timeline button
+    opens it there, and leaving the full-screen radar closes it. Before, on these screens, the
+    button showed it beside the rail and the choice was remembered; that saved choice no longer
+    applies here (it still does on the desktop and phone layouts).
+  - **The dock has 44 px buttons and a "···" menu** that holds the marker, the legend and, with
+    the debug tools, the radar rings and the debug panel. In the normal view the radar legend is
+    the "(i) Legend" chip; the full card shows on the full-screen radar.
+  - **An alert's detail still opens in place, inside the rail**, which scrolls. Its "Show zone"
+    button frames the alert's area on the whole map, so part of that area can lie under the rail
+    or the dock: drag the map, or use the full-screen radar, to see the rest (ROADMAP › Technical
+    debt).
+  - A second tap landing within 300 ms on the spot of the dock's AI, forecast or timeline button,
+    or of the alert banner over the full-screen radar, is ignored, as on the 7".
+
+  This reaches every browser window 800 to 1279 px wide and more than 540 px tall, not only a
+  Pi panel: a tablet held in landscape, a desktop window of that size, a remote phone or
+  computer looking at the station. Checked in Chromium at 1024×640, 1024×600 and 890×626; not
+  checked in Firefox or WebKit, nor on a window taller than 640 px.
+
+  **The 7" screen (800×480) is unchanged.** On another screen 540 px tall or less but wider than
+  800 px (e.g. a 1024×600 panel display-scaled to 819×480), one thing changes: a view's sheet is
+  590 px wide instead of starting 210 px from the left edge, so the strip of map beside it is a
+  little wider (229 px at 819). The desktop and phone layouts are unchanged.
+
+  **Measured on one 10.1" kiosk** (Pi 5, 1024×640 CSS at scale 1.25, font size L, a 40 Hz panel,
+  Chromium 156; 2027-01-01), the two layouts alternated in one session, frames counted from the
+  tap. Against the old layout, median of 15 taps each (on the prototype, before the stacked
+  rail kept its painted layer): opening the forecast, the first image comes at 57 ms instead of
+  44, then 6 taps of 15 miss a refresh instead of 12; closing it, 65 ms instead of 70, then none
+  instead of 15 of 15. A second session of 10 taps each, on the code as shipped bar the
+  development switch it still had: back from the full-screen radar, the first image at 62 ms
+  against 69, no tap missing a refresh afterwards in either; into the full-screen radar, 64 ms
+  against 75, and 2 taps of 10 missing a refresh against 4. Radar playback on the full-screen
+  radar showed no cost from the one extra painted layer this layout keeps there. **Limits:** one
+  kiosk, a Pi 5; no Pi 4 (the project's usual gate), no other mid-size screen, no Firefox; a
+  tally of taps, not the 7" layout's verdict count; the bundle of this release itself has run
+  on no kiosk. Figures and method in `docs/performance-rules.md` (rule 2 and the `will-change`
+  rule).
+
+  In the code: `piShellVariant()` (`client/src/ui/piLayout.js`) is now a constant — every
+  LayoutPi takes the overlay shell, with no gate, no localStorage key and no development switch
+  — and the 540 px gate (`priorityViewsEnabled()`) picks the rail's content only: the compact
+  glance with its alert and conditions views, or the stacked rail (`data-pi-rail="stacked"` on
+  the root). The view sheet has one width on every panel (`SHEET_WIDTH`, `sheetLeftFor` in
+  `ui/piShellGeometry.js`). On the stacked rail the rail frame keeps a painted layer through the
+  full-screen radar (`will-change: transform`, visible and opaque off screen, no fade): without
+  it, the first frame of each return repainted the whole rail and came a refresh late
+  (`ambient/LayoutPi/styles.css`, with the measurements). The UV tile's detail popover goes
+  through its portal there (`MetricsGrid portalDetails`). No zoom, tile, anchoring or framing
+  code changes: the map gestures are the 7" layout's, applied to these screens with the
+  maintainer's agreement of 2027-01-01. The old grid layout's code is no longer reachable and is
+  left in place for a later removal (ROADMAP › Technical debt). `test/piShellGeometry.test.js`,
+  `test/cachedFlags.test.js` and `test/tapGuard.test.js` pin the rule, the absence of any switch,
+  the sheet's geometry at 800 and 1024 px, and the stacked rail's layer as the third measured
+  holder of a permanent `will-change`.
+
 ### Fixed
 - **A tap just beside the radar-focus square no longer moves the station's location.** The square
   under the zoom buttons (LayoutPi and LayoutDesktop) is a 40 px target floating over the live

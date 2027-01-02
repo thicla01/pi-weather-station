@@ -44,8 +44,8 @@ export function isAiSummaryKeyMissing(err) {
  * v3.3 AiView can reuse the exact fetch contract.
  *
  * Only fetches while mounted AND `active` AND `available` AND awake — so
- * mounting the AiView lazily (LayoutPi's grid shell, on the user opening the
- * IA view) or keeping it mounted with `active` false (the overlay shell)
+ * keeping the AiView mounted with `active` false (LayoutPi's overlay shell)
+ * or mounting it lazily (the grid shell LayoutPi no longer renders)
  * means the paid Anthropic call fires on demand, not as background overhead.
  *
  * `available` is AppContext's `aiSummaryAvailable`. It is normally settled

@@ -56,15 +56,15 @@ import styles from "./styles.css";
  * @param {string} [props.placement] — `"topRight"` (default, rail
  *   layouts) or `"belowControls"` (mobile maximized card: right-aligned
  *   under the restore button, clear of the zoom stack)
- * @param {boolean} [props.guardTaps] — true when LayoutPi renders the
- *   priority-views model (its `priority`, ui/piLayout.js
- *   `priorityViewsEnabled()`): the tap then arms the double-tap guard
- *   (hooks/useTapGuard.js) before restoring MID, which brings the rail
- *   under the finger — the scope of the dock's AI and forecast buttons
- *   (ControlButtons `inPriorityDock`). LayoutPi decides, from the model it
- *   renders, so a 1280 px window under `forcePriorityViews` (LayoutDesktop)
- *   never arms it. False or absent (LayoutDesktop's focus mode,
- *   LayoutMobile's maximized card, the 10.1" stacked rail): no guard.
+ * @param {boolean} [props.guardTaps] — true under LayoutPi's overlay
+ *   shell (every LayoutPi, the glance rail and the stacked rail alike):
+ *   the tap then arms the double-tap guard (hooks/useTapGuard.js) before
+ *   restoring MID, which slides the rail back under the finger — the scope
+ *   of the dock's AI and forecast buttons (ControlButtons
+ *   `inPriorityDock`). LayoutPi decides, so a 1280 px window under
+ *   `forcePriorityViews` (LayoutDesktop) never arms it. False or absent
+ *   (LayoutDesktop's focus mode, LayoutMobile's maximized card): no
+ *   guard.
  * @param {boolean} [props.shellLive] — Overlay shell only: LayoutPi's
  *   overlay shell keeps the banner mounted in every state; true in MIN,
  *   false elsewhere, which makes it inert (and hidden by its overlay-shell

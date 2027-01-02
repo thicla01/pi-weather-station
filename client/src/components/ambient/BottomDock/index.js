@@ -22,7 +22,7 @@ import styles from "./styles.css";
  * 7" Pi (932 px) and phones get tighter layouts without changing
  * the dock wrapper itself.
  *
- * On LayoutPi's overlay shell (under the priority views) LayoutPi repaints
+ * On LayoutPi's overlay shell (every LayoutPi) LayoutPi repaints
  * this wrapper as an opaque 58 px band over the map, its stylesheet sets
  * `--ctrl-btn-size: 44px` for the buttons inside, and ControlButtons moves
  * four of them into a "···" overflow menu (DockOverflowMenu). Out of MID the

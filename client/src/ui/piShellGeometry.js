@@ -1,11 +1,16 @@
 // LayoutPi's overlay shell (`data-pi-shell="d1"` on LayoutPi's root).
 //
-// LayoutPi takes it whenever the v3.3 priority-views model is on
-// (`priorityViewsEnabled()`, through `piShellVariant()` in ui/piLayout.js;
-// no localStorage key of its own), and keeps the grid shell on the stacked
-// rail of the taller panels (above 540 CSS px). In the overlay shell the
-// radar map fills the viewport (800 × 480 on the 7") in every state and is
-// never resized; everything else floats over it:
+// Every LayoutPi takes it (`piShellVariant()` in ui/piLayout.js; no gate
+// and no localStorage key of its own): the 7" panel and the other
+// viewports 540 CSS px tall or less with the priority views' glance rail,
+// the taller panels (e.g. the 10.1" at 1024 × 640) with the stacked rail.
+// Until 2027-01 those taller panels took the grid shell, which resized the
+// map at every switch; its code can no longer run (ROADMAP.md, technical
+// debt). In the overlay shell the radar map fills the viewport (800 × 480
+// on the 7") in every state and is never resized; everything else floats
+// over it (the numbers below are the 800 × 480 panel's; the rail, the dock
+// and the sheet keep their sizes on a larger one, so the cleared zone and
+// the strip beside the sheet grow with the screen):
 //   - MID: the rail is an unzoomed frame 10 px from the top and right
 //     edges (x 490–790, y 10 to at most 412 on 800 × 480), its cards
 //     zoomed inside it; the dock is an opaque full-width band, 58 px
@@ -14,10 +19,10 @@
 //   - MIN: the rail slides out to the right (310 px) and the dock down
 //     (58 px), both fading; the map pans so the marker returns to the
 //     screen centre.
-//   - Views (max / alert / conditions / ai): an opaque sheet covers
-//     x 210–800 and slides in from the right; the 210 px strip of map
-//     left of it is gesture-locked, with the marker at its horizontal
-//     centre, at MID's height, (105, 211).
+//   - Views (max / alert / conditions / ai): an opaque sheet 590 px wide
+//     (x 210–800) slides in from the right; the strip of map left of it
+//     (210 px; 434 px on a 1024 px panel) is gesture-locked, with the
+//     marker at its horizontal centre, at MID's height, (105, 211).
 // Two fallback forms are kept but unreachable (nothing selects them; see
 // PI_SHELL_VARIANTS below and ROADMAP.md, technical debt): form 2
 // ("d1-form2") clips the map to the cleared zone instead of passing it
@@ -47,10 +52,9 @@
 // ZoomAnchorOffset zooms around.
 
 // The shell's variants. LayoutPi takes SHIPPED_SHELL_VARIANT ("d1", form
-// 1) whenever the v3.3 priority-views model is on, and the grid shell
-// otherwise (`shellVariantFor` below, called by `piShellVariant()` in
-// ui/piLayout.js); no localStorage key of its own selects or disables
-// it. The two other forms are fallbacks kept from the shell's development
+// 1) at every viewport height (`piShellVariant()` in ui/piLayout.js
+// returns it); no gate and no localStorage key selects or disables it.
+// The two other forms are fallbacks kept from the shell's development
 // (form 2 was abandoned): nothing selects them, and their branches here,
 // in LayoutPi and in its stylesheet stay unreachable until they are
 // removed (ROADMAP.md, technical debt).
@@ -66,7 +70,7 @@ const PI_SHELL_VARIANTS = Object.freeze([
   // failed on a kiosk.
   "d1-still",
 ]);
-// The form the priority views ship with.
+// The form every LayoutPi ships with.
 const SHIPPED_SHELL_VARIANT = "d1";
 
 // Mirror of MAX_VIEWS in ui/piLayout.js (ESM, so it can't be required
@@ -81,7 +85,12 @@ const RAIL_WIDTH = 300; // rail frame width
 const RAIL_DOCK_GAP = 10; // gap between the rail frame's bottom and the dock
 const DOCK_BUTTON_SIZE = 44; // dock touch targets (`--ctrl-btn-size` on the overlay shell's dock; 40 px elsewhere)
 const DOCK_HEIGHT = 58; // dock band: 1 px top hairline + 6 px + 44 px button + 6 px, rounded up
-const SHEET_LEFT = 210; // a view sheet's left edge = width of the map strip beside it
+const SHEET_LEFT = 210; // a view sheet's left edge on the 800 px panel = the narrowest map strip beside it
+// The sheet keeps the 7" panel's width on every panel (800 − 210), so a
+// wider panel gets a wider map strip beside it (434 px on 1024) instead of
+// a wider sheet (`sheetLeftFor` below): the views were laid out and
+// measured at that width.
+const SHEET_WIDTH = 590;
 // The map chrome's own numbers that the dock toast stacks on: the legend
 // chip's gap above the dock band and its height (WeatherMap/styles.css
 // `.legend-chip.legend-chip`), and the toast's gap above the chip.
@@ -111,6 +120,7 @@ const SHELL_GEOMETRY = Object.freeze({
   dockButtonSize: DOCK_BUTTON_SIZE,
   dockHeight: DOCK_HEIGHT,
   sheetLeft: SHEET_LEFT,
+  sheetWidth: SHEET_WIDTH,
   mapChromeGap: MAP_CHROME_GAP,
   legendChipHeight: LEGEND_CHIP_HEIGHT,
   toastChipGap: TOAST_CHIP_GAP,
@@ -245,7 +255,7 @@ function piShellForm(variant) {
 
 /**
  * Data attributes LayoutPi spreads on its root. Empty for the grid shell
- * (the taller panels, e.g. the 10.1"), so its root is unchanged; under the
+ * (a null variant, which nothing selects any more); under the
  * overlay shell they gate every shell rule in LayoutPi/styles.css
  * (measurement tooling reads them too).
  *
@@ -255,20 +265,6 @@ function piShellForm(variant) {
 function piShellRootAttributes(variant) {
   const key = parsePiShellVariant(variant);
   return key ? ROOT_ATTRIBUTES[key] : NO_ATTRIBUTES;
-}
-
-/**
- * The LayoutPi shell for the priority-views gate's value: the overlay
- * shell's form 1 under the priority views (the 7" 800 × 480 panel, any
- * LayoutPi viewport 540 CSS px tall or less, or `forcePriorityViews` =
- * "on"), the grid shell otherwise (the taller panels, e.g. the 10.1"
- * 1024 × 640). The gate alone decides.
- *
- * @param {boolean} priorityViews - `priorityViewsEnabled()`.
- * @returns {?string} SHIPPED_SHELL_VARIANT ("d1"), or null for the grid shell.
- */
-function shellVariantFor(priorityViews) {
-  return priorityViews ? SHIPPED_SHELL_VARIANT : null;
 }
 
 /**
@@ -303,6 +299,20 @@ function clearedZone(viewportWidth, viewportHeight) {
   return { width: viewportWidth - RAIL_SPAN, height: viewportHeight - DOCK_HEIGHT };
 }
 
+/**
+ * Left edge of a view sheet for a viewport width = width of the map strip
+ * beside it: the sheet is 590 px wide and anchored on the right edge
+ * (LayoutPi is never narrower than 800 px, where the strip is 210 px).
+ * LayoutPi/styles.css computes the same value as `--pi-sheet-left`
+ * (test/piShellGeometry.test.js ties the two).
+ *
+ * @param {number} viewportWidth - CSS px.
+ * @returns {number} CSS px (210 at 800, 434 at 1024).
+ */
+function sheetLeftFor(viewportWidth) {
+  return viewportWidth - SHEET_WIDTH;
+}
+
 // Last view pane shift handed out, so repeated calls at one width return
 // the same object (stable for React dependency arrays).
 let lastViewShift = null;
@@ -334,7 +344,9 @@ function railOffsetFor(state, variant) {
  * The CSS `translate` of Leaflet's map pane during a view: the MID
  * marker (centre of the area the rail and dock leave clear) moves to the
  * centre of the strip left of the sheet, at the same height — (245, 211)
- * to (105, 211) on 800 × 480, a shift of (−140, 0). Tiles, rings, marker,
+ * to (105, 211) on 800 × 480, a shift of (−140, 0) — and the same
+ * (−140, 0) on every panel 800 px wide or more, the sheet's width being
+ * fixed: (357, 291) to (217, 291) on 1024 × 640. Tiles, rings, marker,
  * arrows and polygons move together (they are all in the map pane); the
  * attribution, in Leaflet's control corner, stays put. WeatherMap/styles.css
  * computes the same value from the root's `--pi-sheet-left` and
@@ -344,7 +356,7 @@ function railOffsetFor(state, variant) {
  * @returns {{x: number, y: number}} Frozen shift, CSS px.
  */
 function viewPaneShift(viewportWidth) {
-  const x = (SHEET_LEFT + RAIL_SPAN - viewportWidth) / 2;
+  const x = (sheetLeftFor(viewportWidth) + RAIL_SPAN - viewportWidth) / 2;
   if (!lastViewShift || lastViewShift.x !== x) lastViewShift = Object.freeze({ x, y: 0 });
   return lastViewShift;
 }
@@ -412,7 +424,7 @@ function chromeFor(state, viewportWidth) {
     };
   }
   if (isViewState(state)) {
-    const right = viewportWidth - SHEET_LEFT + ATTRIBUTION_EDGE_GAP;
+    const right = viewportWidth - sheetLeftFor(viewportWidth) + ATTRIBUTION_EDGE_GAP;
     return {
       railVisibleWidth: right,
       mapBottomInset: 0,
@@ -794,8 +806,8 @@ module.exports = {
   parsePiShellVariant,
   piShellForm,
   piShellRootAttributes,
-  shellVariantFor,
   railLeft,
+  sheetLeftFor,
   railMaxHeight,
   clearedZone,
   railOffsetFor,

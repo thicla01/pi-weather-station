@@ -149,8 +149,10 @@ test("cachedFlags: the gates and the reduced-motion reads go through the module-
   const piLayout = read("ui/piLayout.js");
   assert.match(piLayout, /^const priorityViewport = createMediaQueryFlag\("\(max-height: 540px\)"\);$/m);
   assert.match(piLayout, /if \(priorityViewport\.matches\(\)\) return true;\s*(\/\/[^\n]*\n\s*)*return forcePriorityViews\.read\(\) === "on";/);
-  // The shell follows the gate alone: no storage flag of its own.
-  assert.match(piLayout, /export function piShellVariant\(\) \{\s*return shellVariantFor\(priorityViewsEnabled\(\)\);\s*\}/);
+  // The shell reads no flag at all: every LayoutPi takes the overlay shell, a constant (no gate, no storage key).
+  assert.match(piLayout, /export function piShellVariant\(\) \{\s*return SHIPPED_SHELL_VARIANT;\s*\}/);
+  assert.equal((piLayout.match(/createStorageFlag\(/g) || []).length, 1, "forcePriorityViews alone");
+  assert.equal((piLayout.match(/createMediaQueryFlag\(/g) || []).length, 1, "the 540 px query alone");
   const prefs = read("ui/systemPrefs.js");
   assert.match(prefs, /^const reducedMotionFlag = createMediaQueryFlag\(REDUCED_MOTION_QUERY\);$/m);
   assert.match(prefs, /export function prefersReducedMotion\(\) \{\s*return reducedMotionFlag\.matches\(\);\s*\}/);

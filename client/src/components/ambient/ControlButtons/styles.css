@@ -254,8 +254,8 @@
   100% { opacity: 0; transform: translate(var(--toast-tx), -2px); }
 }
 
-/* The overlay shell's dock (`[data-pi-shell]`, set on LayoutPi under the
- * priority-views model). Every dock toast ("Carte recentrée" and the rest,
+/* The overlay shell's dock (`[data-pi-shell]`, set on every LayoutPi).
+ * Every dock toast ("Carte recentrée" and the rest,
  * the "···" rows' included) is centred over the map area the rail and dock
  * leave clear (x 245 on 800 px: half of 800 − 310), its bottom 116 px up —
  * 8 px above the legend chip (dock 58 + 16 + chip 34) — and at most 458 px

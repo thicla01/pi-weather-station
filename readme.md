@@ -35,7 +35,7 @@ There is nothing to switch. v3 picks its layout from the viewport on its own and
 | Viewport | Layout |
 |---|---|
 | ≤ 799 px wide | Phone — single scrollable column, mini radar with a maximize button, pull-to-refresh |
-| 800-1279 px wide | Pi kiosk (7" / 10") — radar plus an information rail: a 2-column grid when the viewport is taller than 540 px (the 10"), the radar full screen under a floating rail and dock at 540 px tall or less (the 7") |
+| 800-1279 px wide | Pi kiosk (7" / 10") — the radar full screen under a floating information rail and a dock band: a compact glance rail at 540 px tall or less (the 7"), the fuller stacked rail when the viewport is taller (the 10") |
 | ≥ 1280 px wide | Desktop — full-bleed map with floating panels |
 
 Full layout reference: [`docs/ui-layout_en.md`](docs/ui-layout_en.md) (French: [`docs/ui-layout_fr.md`](docs/ui-layout_fr.md)). If you are reading older screenshots or release notes and want the v2 layout for reference, it is archived in [`docs/archive/ui-layout_v2_en.md`](docs/archive/ui-layout_v2_en.md).
