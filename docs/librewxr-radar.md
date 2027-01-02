@@ -45,8 +45,13 @@ Both the index and the tiles are fetched by the browser, not proxied (no key), l
 
 - **The radar analysis.** `server/radarAnalyzerCtrl.js` reads RainViewer tiles: analysis rings,
   trends, the `RADAR` alert, the nowcast line, the AI summary's radar paragraph and the Sense HAT
-  grid are the same in every mode. The map and the analysis can therefore disagree at the margin
-  (two composites, two sets of colours), as they already can with the ECCC source.
+  grid are the same in every mode. The map and the analysis can therefore disagree (two
+  composites, two sets of colours), as they already can with the ECCC source, and not only at the
+  margin: on 2027-01-01, around Montréal, RainViewer held for two hours a motionless echo some
+  ten kilometres wide, up to 56 dBZ, about 70 km to the south-south-west, where LibreWXR had no
+  pixel at all; an analysis point lit there while the LibreWXR map was empty. Which source was
+  right was not established (one night, one location, no third source read).
+  `tools/compare-radar-sources.js` measures the gap at the analysis's own sampling points.
 - **The freshness signal.** The nowcast line's "radar unavailable" fallback follows the age of
   RainViewer's newest frame, because its copy speaks for the analysis. With LibreWXR on the map,
   the page still reads RainViewer's index every 10 minutes for that signal alone
@@ -477,8 +482,11 @@ Each is a separate decision; none is started.
 - **Radar analysis on LibreWXR.** Its raw mode (scheme 255) encodes the value directly: read in
   `src/librewxr/colors/schemes.py`, dBZ = ⌊grey / 2⌋ − 32, which matched the measured tile (greys
   84-96 for 10-16 dBZ). It carries no rain/snow distinction. A port would also have to decide what
-  to do with pixels that are not radar. A first, risk-free step is a script that reads the same
-  frames from both sources and compares the levels obtained.
+  to do with pixels that are not radar. The first, risk-free step exists:
+  `tools/compare-radar-sources.js` reads the same frame from both sources at the analysis's
+  sampling points and logs where the levels disagree (`--out`, then `--report`). Under rain the
+  raw decoding held (one frame, south-eastern California, 2027-01-02 04:40 UTC: the 99 inner
+  points RainViewer lit were all lit on LibreWXR, which lit 31 more).
 - **Lightning near the location** from `/v2/lightning` (point and radius, GeoJSON), as an alert
   source of its own with its own badge. Cannot be field-tested in winter.
 - **Snow told from rain** on the map (snow colours that read on the default Streets basemap, and a

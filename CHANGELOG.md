@@ -17,6 +17,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   previous ones showed the grid layout the 7" left in 3.4.0 and the taller screens in 3.5.0. The
   README's captions follow. No code change.
 
+### Added (maintainer tooling)
+- **Maintainer tool: `tools/compare-radar-sources.js` compares RainViewer and LibreWXR where the
+  radar analysis reads.** The analysis always reads RainViewer, whatever the map draws; with
+  LibreWXR on the map, the rings and the Sense HAT grid were seen lit over an empty map
+  (2027-01-01). For the newest frame both sources publish under the same time, the tool reads each
+  one at the analysis's own sampling points (same directions, distances, 3×3 window and level
+  floors; LibreWXR through its raw mode) and prints, per ring, the points lit in one source only.
+  `--out` appends a JSON line per location and frame, `--report` summarises a log: how often the
+  sources disagree, and which points do so most often (a fixed echo comes back at the same points).
+  It says where they differ, not which one is right. Nothing runs on a Pi; `radarAnalyzerCtrl`
+  only exports three more helpers under `__test`. `docs/librewxr-radar.md` no longer says the two
+  can disagree "at the margin" only.
+
 ## [3.5.0] - 2027-01-01
 
 ### Changed
