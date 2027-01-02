@@ -42,23 +42,23 @@ Hit a bug, a regression, or an awkward layout? Please open an issue at <https://
 
 ## Screenshots
 
-Every v3 capture below is the **same location at the same hour** — Mont Belvieu, Texas, under an NWS Tropical Storm Warning with a convective line crossing the 30 mi analysis ring. The layouts can therefore be compared against each other rather than against different weather. Units are imperial and the clock is 12 h, both user preferences.
+Every v3 capture below is the **same location at the same hour** — Blythe, California, on the evening of 1 January 2027 (release 3.5.0), under an NWS Flash Flood Warning with a line of thunderstorms crossing the 30 mi analysis ring. The layouts can therefore be compared against each other rather than against different weather. Units are imperial and the clock is 12 h, both user preferences.
 
 ### The three layouts
 
-![v3 desktop layout — day palette, Tropical Storm Warning on the upper Texas coast](docs/screenshots/v3-desktop-day.webp)
+![v3 desktop layout — day palette, Flash Flood Warning on the lower Colorado River](docs/screenshots/v3-desktop-day.webp)
 
-**Desktop (≥ 1280 px)** — Full-bleed radar with floating panels: the hero card (place, temperature, condition, feels-like, sunrise/sunset + moon meta-line), the clock card, and on the right the alert stack — an NWS **Tropical Storm Warning** with its source badge, issuing office, issue/expiry chips and a `1 / 4` cycle indicator, with two Tropical Cyclone Local Statements and a Flood Watch folded beneath it — followed by the AQI card, the wind / gust / UV / humidity tiles, the forecast card, and the Claude summary with its radar-movement paragraph. The dashed rings mark the 30 / 60 mi radar-analysis zones — the imperial twin of the metric 50 / 100 km, following the distance-unit preference.
+**Desktop (≥ 1280 px)** — Full-bleed radar with floating panels: the hero card (place, temperature, condition, feels-like, sunrise/sunset + moon meta-line), the clock card, and on the right the alert stack — an NWS **Flash Flood Warning** with its source badge, issuing office, issue/expiry chips and a `1 / 3` cycle indicator, with a High Wind Warning and a Flood Watch folded beneath it — followed by the AQI card, the wind / gust / UV / humidity tiles, the forecast card, and the Claude summary with its radar-movement paragraph. The dashed rings mark the 30 / 60 mi radar-analysis zones — the imperial twin of the metric 50 / 100 km, following the distance-unit preference.
 
 | Pi kiosk, 7" official screen (800×480) | Pi kiosk, 10" screen (1024×600) |
 |---|---|
 | [![Pi 7-inch kiosk layout](docs/screenshots/v3-pi7-day.webp)](docs/screenshots/v3-pi7-day.webp) | [![Pi 10-inch kiosk layout](docs/screenshots/v3-pi10-day.webp)](docs/screenshots/v3-pi10-day.webp) |
-| The lean radar-companion rail — alert, clock, hero, the locally-derived `RADAR` banner, air quality. The forecast and the AI prose are one dock tap away rather than in this glance. | The stacked rail, with the vertical room for the full metrics grid: wind, gust, UV, humidity. |
+| The radar fills the screen; the rail floats over its right side and the dock is a band along the bottom. The rail is the lean glance — alert, clock, hero, the locally-derived `RADAR` banner, air quality. The forecast and the AI prose are one dock tap away. | The same layout on a taller screen, with the fuller stacked rail: feels-like in the hero and the metrics grid (wind, gust, UV, humidity). |
 
 | Phone (< 800 px) | Night-vision red palette |
 |---|---|
 | [![Phone layout](docs/screenshots/v3-phone-radar.webp)](docs/screenshots/v3-phone-radar.webp) | [![nightRed palette on the Pi kiosk](docs/screenshots/v3-pi7-nightred.webp)](docs/screenshots/v3-pi7-nightred.webp) |
-| A single scrollable column, scrolled here to the mini radar card and its maximize button, with the precipitation forecast below. | `nightRed` — the melatonin-friendly palette for a bedroom or hallway kiosk. Radar intensity keeps its own colours so the map stays readable. |
+| A single scrollable column, scrolled here to the mini radar card and its maximize button, with the forecast below. | `nightRed` — the melatonin-friendly palette for a bedroom or hallway kiosk. Radar intensity keeps its own colours so the map stays readable. |
 
 The dark **dusk** palette (used whenever dark mode is on and the night-vision red palette is off) is [`v3-desktop-dusk.webp`](docs/screenshots/v3-desktop-dusk.webp).
 
@@ -83,11 +83,11 @@ The dark **dusk** palette (used whenever dark mode is on and the night-vision re
 | | |
 |---|---|
 | [![Gov-alert detail expanded](docs/screenshots/v3-alert-detail.webp)](docs/screenshots/v3-alert-detail.webp) | [![QR code at the foot of an alert](docs/screenshots/v3-alert-qr.webp)](docs/screenshots/v3-alert-qr.webp) |
-| **Gov-alert detail** — the collapsible block under the banner, with affected areas and the upstream text split into its WIND / STORM SURGE sections. | **QR, never a link** — the kiosk has no browser chrome to get back from, so the upstream page is offered as a QR code to scan with a phone. |
+| **Gov-alert detail** — the collapsible block under the banner, with affected areas and the upstream text split into its sections (when, what was observed, what's happening, possible impacts). | **QR, never a link** — the kiosk has no browser chrome to get back from, so the upstream page is offered as a QR code to scan with a phone. |
 | [![Nearby-alert polygons on the map](docs/screenshots/v3-alerts-overlay.webp)](docs/screenshots/v3-alerts-overlay.webp) | [![Radar timeline scrubber](docs/screenshots/v3-radar-timeline.webp)](docs/screenshots/v3-radar-timeline.webp) |
 | **Nearby-alert overlay** — every active polygon around you, tinted by severity, with a count in the legend and a badge on the dock button. | **Radar timeline** — scrub or play the past frames and the nowcast, with a labelled "Now" marker at the boundary and a hatched future zone (shown when RainViewer serves a nowcast; it has served none since October 2026). |
-| [![Forecast maximized on the Pi rail](docs/screenshots/v3-forecast-max.webp)](docs/screenshots/v3-forecast-max.webp) | [![Places popover with seven rows](docs/screenshots/v3-places.webp)](docs/screenshots/v3-places.webp) |
-| **Forecast, maximized** — the map shrinks to a thumbnail and the chart takes the full rail; here the precipitation tab, hourly bars plus the probability curve. | **Favorite locations** — the home row on top, then the pinned places; this is the full budget of seven rows. |
+| [![Forecast view on a Pi screen](docs/screenshots/v3-forecast-max.webp)](docs/screenshots/v3-forecast-max.webp) | [![Places popover with seven rows](docs/screenshots/v3-places.webp)](docs/screenshots/v3-places.webp) |
+| **Forecast view** — the chart slides in over the right of the screen, beside a strip of live map; here the precipitation tab, hourly bars plus the probability curve. | **Favorite locations** — the home row on top, then the pinned places; this is the full budget of seven rows. |
 | [![Places edit mode](docs/screenshots/v3-places-edit.webp)](docs/screenshots/v3-places-edit.webp) | [![Settings panel](docs/screenshots/v3-settings.webp)](docs/screenshots/v3-settings.webp) |
 | **Places, edit mode** — per row: set as default, rename, remove. | **Settings** — local preferences applied live and stored per device; API keys and advanced options sit behind the rail. |
 

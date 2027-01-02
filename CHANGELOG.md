@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed (documentation)
+- **The README's screenshot gallery was re-shot on 3.5.0.** The fifteen v3 captures of
+  `docs/screenshots` were taken again in one session at one location (Blythe, California, on the
+  evening of 1 January 2027, under an NWS Flash Flood Warning with thunderstorms inside the
+  analysis ring), with `tools/capture-screenshots.js` and the same preferences as before
+  (English, °F, mph, in, mi, hPa, 12 h clock). The Pi frames (7" day and night-red, 10", the
+  forecast view, Places, Settings) now show the layout every Pi screen has since 3.5.0; the
+  previous ones showed the grid layout the 7" left in 3.4.0 and the taller screens in 3.5.0. The
+  README's captions follow. No code change.
+
 ## [3.5.0] - 2027-01-01
 
 ### Changed

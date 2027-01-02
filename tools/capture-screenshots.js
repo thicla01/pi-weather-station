@@ -55,6 +55,10 @@ const CDP_PORT = 9333;
 const DEFAULT_URL = "https://localhost:8443/";
 // Mont Belvieu, TX — the August 2026 gallery: NWS Tropical Storm Warning plus
 // intensity-5 echoes inside the 30 mi ring. Override with --lat / --lon.
+// (The January 2027 gallery, on release 3.5.0, was shot at Blythe, CA:
+// `--lat 33.61 --lon -114.6`, under a Flash Flood Warning. Three of its
+// frames first came out without their data, or before the nearby alerts had
+// loaded; naming a scenario re-shoots it alone.)
 const DEFAULT_LAT = 29.85;
 const DEFAULT_LON = -94.89;
 const DEFAULT_ZOOM = 9;
