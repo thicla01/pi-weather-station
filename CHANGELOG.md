@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [3.5.0] - 2027-01-01
+
 ### Changed
 - **On the taller Pi screens (the 10.1" and every other LayoutPi screen more than 540 px tall),
   the radar now fills the whole screen, as on the 7" since 3.4.0.** These screens (800 to 1279 px
