@@ -9,7 +9,10 @@
  * gap: for the newest frame both sources publish under the same time, it
  * reads each source's tiles at the analyzer's own sampling points (16
  * directions × 10 distances out to 50 km, 32 × 10 from 55 to 100 km, same
- * 3×3 window, same level floors) and reports where they disagree.
+ * 3×3 window, same level floors) and reports where they disagree, down to
+ * the colour each ring would take from that frame alone (the analyzer's rule:
+ * the second-highest sample decides, so one lit point leaves a ring calm).
+ * The server's trend adjustments, which need several frames, are not applied.
  *
  * Maintainer tool. Nothing here runs on a Pi and the server never calls it.
  *
@@ -18,6 +21,7 @@
  *   node tools/compare-radar-sources.js --point ottawa:45.42,-75.70 --point mtl:45.50,-73.57
  *   node tools/compare-radar-sources.js --frames 3            # the 3 newest common frames
  *   node tools/compare-radar-sources.js --out log.jsonl       # append one JSON line per point and frame
+ *                                                             # (every point's level for both sources; failed reads too)
  *   node tools/compare-radar-sources.js --out log.jsonl --until 2027-01-10
  *                                                             # does nothing from that day on (for a scheduler)
  *   node tools/compare-radar-sources.js --report log.jsonl    # summary of a log, no network
@@ -56,6 +60,7 @@ const {
   decodeTile, readPixelIntensity, dbzToIntensity, rainViewerTileUrl,
   offsetLatLon, latLonToTilePixel,
   RADAR_GEOMETRY, INNER_DIRECTIONS, OUTER_DIRECTIONS, ZOOM, TILE_SIZE,
+  RISK_LEVELS, TIER_HYSTERESIS_N,
 } = analyzer;
 
 const RAINVIEWER_INDEX_URL = "https://api.rainviewer.com/public/weather-maps.json";
@@ -123,8 +128,10 @@ function samplingPoints(lat, lon) {
  * @param {Array<Number>} rvLevels RainViewer level at each point
  * @param {Array<Number>} lwLevels LibreWXR level at each point
  * @returns {Object} Per ring: points read, lit in each source, lit in both (and how many of those
- *   at the same level), lit in one only (with the keys and levels of those), and each source's
- *   highest level
+ *   at the same level), lit in one only (with the keys and levels of those), each source's
+ *   highest level, and the tier each source would give the ring from this frame alone
+ *   (`RISK_LEVELS` of the TIER_HYSTERESIS_N-th highest level, as in `getRiskLevels`, without
+ *   its trend adjustments)
  */
 function compareSamples(points, rvLevels, lwLevels) {
   const out = {};
@@ -145,6 +152,14 @@ function compareSamples(points, rvLevels, lwLevels) {
     r.rvMax = Math.max(r.rvMax, rv);
     r.lwMax = Math.max(r.lwMax, lw);
   });
+  const tier = (levels, ring) => {
+    const sorted = levels.filter((_, i) => points[i].ring === ring).sort((a, b) => b - a);
+    return RISK_LEVELS[sorted[TIER_HYSTERESIS_N - 1] || 0];
+  };
+  for (const ring of RINGS) {
+    out[ring].rvTier = tier(rvLevels, ring);
+    out[ring].lwTier = tier(lwLevels, ring);
+  }
   return out;
 }
 
@@ -154,8 +169,9 @@ function compareSamples(points, rvLevels, lwLevels) {
  *
  * @param {Array<Object>} rows Parsed JSONL rows (comparison rows and error rows)
  * @returns {Object} Per location: rows, failed reads by source, and per ring the rows where
- *   both sources are clear, both lit, only one lit, plus the sampling points most often lit in
- *   one source only (key, rows, highest level)
+ *   both sources are clear, both lit, only one lit, the rows by pair of tiers
+ *   ("<RainViewer tier>/<LibreWXR tier>"), plus the sampling points most often lit in one
+ *   source only (key, rows, highest level)
  */
 function summarize(rows) {
   const byPoint = new Map();
@@ -164,7 +180,7 @@ function summarize(rows) {
       const rings = {};
       for (const ring of RINGS) {
         rings[ring] = {
-          bothClear: 0, bothLit: 0, rvOnlyRows: 0, lwOnlyRows: 0, mixedRows: 0,
+          bothClear: 0, bothLit: 0, rvOnlyRows: 0, lwOnlyRows: 0, mixedRows: 0, tiers: {},
           rvOnlyPoints: new Map(), lwOnlyPoints: new Map(),
         };
       }
@@ -204,6 +220,8 @@ function summarize(rows) {
       else if (lwOnly) s.lwOnlyRows++;
       else if (r.both > 0) s.bothLit++;
       else s.bothClear++;
+      const pair = `${r.rvTier}/${r.lwTier}`;
+      s.tiers[pair] = (s.tiers[pair] || 0) + 1;
       tally(s.rvOnlyPoints, r.rvOnly);
       tally(s.lwOnlyPoints, r.lwOnly);
     }
@@ -320,7 +338,7 @@ function ringLine(ring, r) {
   const list = (items) => (items.length
     ? ` (${items.slice(0, LISTED_SAMPLES).map(([key, level]) => `${key}:${level}`).join(" ")}${items.length > LISTED_SAMPLES ? " …" : ""})`
     : "");
-  return `  ${ring.padEnd(5)} ${r.points} points | RainViewer lit ${r.rvLit} (max ${r.rvMax}) | LibreWXR lit ${r.lwLit} (max ${r.lwMax})`
+  return `  ${ring.padEnd(5)} ring ${r.rvTier} / ${r.lwTier} | ${r.points} points | RainViewer lit ${r.rvLit} (max ${r.rvMax}) | LibreWXR lit ${r.lwLit} (max ${r.lwMax})`
     + ` | both ${r.both} (same level ${r.sameLevel}) | RainViewer only ${r.rvOnly.length}${list(r.rvOnly)} | LibreWXR only ${r.lwOnly.length}${list(r.lwOnly)}`;
 }
 
@@ -340,6 +358,7 @@ function printReport(file) {
       const r = s.rings[ring];
       console.log(`  ${ring}: both clear ${r.bothClear} | both lit, no one-sided point ${r.bothLit} | RainViewer-only points ${r.rvOnlyRows}`
         + ` | LibreWXR-only points ${r.lwOnlyRows} | both kinds ${r.mixedRows}`);
+      console.log(`    ring colour, RainViewer / LibreWXR: ${Object.entries(r.tiers).map(([pair, n]) => `${pair} ×${n}`).join(", ")}`);
       const top = (label, items) => {
         if (items.length) console.log(`    most often ${label}: ${items.map((p) => `${p.key} ×${p.rows} (max ${p.max})`).join(", ")}`);
       };
@@ -376,6 +395,9 @@ async function run(opts) {
   }
   const lwByTime = new Map(lw.radar.past.map((f) => [f.time, f]));
   const common = rv.radar.past.filter((f) => lwByTime.has(f.time)).slice(-opts.frames);
+  if (common.length === 0) {
+    for (const { name } of opts.points) append({ ranAt, point: name, error: "no frame with the same time in both indexes", source: "index" });
+  }
   const newest = (frames) => new Date(frames.at(-1).time * 1000).toISOString().slice(11, 16);
   console.log(`newest frame: RainViewer ${newest(rv.radar.past)} UTC, LibreWXR ${newest(lw.radar.past)} UTC; ${common.length} common frame(s) read`);
   for (const { name, lat, lon } of opts.points) {
@@ -404,7 +426,9 @@ async function run(opts) {
         continue;
       }
       const comparison = compareSamples(points, rvLevels, lwLevels);
-      append({ ...base, ...comparison });
+      // Every point's level, in samplingPoints() order (centre, inner, outer),
+      // one digit each: whatever a later question needs can be recomputed.
+      append({ ...base, ...comparison, levels: { rv: rvLevels.join(""), lw: lwLevels.join("") } });
       console.log(`${name} ${new Date(frame.time * 1000).toISOString().slice(0, 16)} UTC`);
       for (const ring of RINGS) console.log(ringLine(ring, comparison[ring]));
     }

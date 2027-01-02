@@ -23,11 +23,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   LibreWXR on the map, the rings and the Sense HAT grid were seen lit over an empty map
   (2027-01-01). For the newest frame both sources publish under the same time, the tool reads each
   one at the analysis's own sampling points (same directions, distances, 3×3 window and level
-  floors; LibreWXR through its raw mode) and prints, per ring, the points lit in one source only.
-  `--out` appends a JSON line per location and frame, `--report` summarises a log: how often the
-  sources disagree, and which points do so most often (a fixed echo comes back at the same points).
-  It says where they differ, not which one is right. Nothing runs on a Pi; `radarAnalyzerCtrl`
-  only exports three more helpers under `__test`. `docs/librewxr-radar.md` no longer says the two
+  floors; LibreWXR through its raw mode) and prints, per ring, the points lit in one source only
+  and the colour each source would give the ring from that frame alone. `--out` appends a JSON
+  line per location and frame (every point's level for both sources), `--report` summarises a
+  log: how often the sources disagree, on which ring colours, and which points do so most often
+  (a fixed echo comes back at the same points). It says where they differ, not which one is
+  right. Nothing runs on a Pi; `radarAnalyzerCtrl` only exports four more names under `__test`. `docs/librewxr-radar.md` no longer says the two
   can disagree "at the margin" only.
 
 ## [3.5.0] - 2027-01-01

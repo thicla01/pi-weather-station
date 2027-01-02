@@ -47,22 +47,38 @@ test("compareSamples counts, per ring, what each source lights alone and togethe
   const result = tool.compareSamples(points, [0, 2, 3, 2, 0], [0, 2, 1, 0, 4]);
   assert.deepEqual(result.inner, {
     points: 3, rvLit: 2, lwLit: 2, both: 2, sameLevel: 1, rvMax: 3, lwMax: 2, rvOnly: [], lwOnly: [],
+    rvTier: "yellow", lwTier: "yellow",
   });
+  // One lit point does not colour a ring: the second-highest sample decides.
   assert.deepEqual(result.outer, {
     points: 2, rvLit: 1, lwLit: 1, both: 0, sameLevel: 0, rvMax: 2, lwMax: 4,
     rvOnly: [["SSW@70", 2]], lwOnly: [["N@55", 4]],
+    rvTier: "calm", lwTier: "calm",
   });
+});
+
+test("a ring's tier is the analyzer's: RISK_LEVELS of the second-highest level", () => {
+  const points = ["a", "b", "c", "d"].map((key) => ({ ring: "inner", key }));
+  const tiers = (rv, lw) => {
+    const { inner } = tool.compareSamples(points, rv, lw);
+    return [inner.rvTier, inner.lwTier];
+  };
+  assert.equal(analyzer.TIER_HYSTERESIS_N, 2);
+  assert.deepEqual(tiers([6, 0, 0, 0], [0, 0, 0, 0]), ["calm", "calm"]);
+  assert.deepEqual(tiers([6, 1, 0, 0], [4, 4, 0, 0]), ["yellow", "orange"]);
+  assert.deepEqual(tiers([5, 6, 1, 0], [3, 3, 3, 3]), ["red", "yellow"]);
 });
 
 test("summarize ranks the points that disagree most often, and counts a frame once", () => {
   const ring = (over = {}) => ({
-    points: 1, rvLit: 0, lwLit: 0, both: 0, sameLevel: 0, rvMax: 0, lwMax: 0, rvOnly: [], lwOnly: [], ...over,
+    points: 1, rvLit: 0, lwLit: 0, both: 0, sameLevel: 0, rvMax: 0, lwMax: 0, rvOnly: [], lwOnly: [],
+    rvTier: "calm", lwTier: "calm", ...over,
   });
   const rows = [
     { point: "a", frame: 100, inner: ring(), outer: ring({ rvOnly: [["SSW@70", 1]] }) },
     // Frame 100 read again by a later run: only this row counts.
     { point: "a", frame: 100, inner: ring(), outer: ring({ rvOnly: [["SSW@70", 2]] }) },
-    { point: "a", frame: 700, inner: ring({ both: 1 }), outer: ring({ rvOnly: [["SSW@70", 5], ["S@60", 1]] }) },
+    { point: "a", frame: 700, inner: ring({ both: 1 }), outer: ring({ rvOnly: [["SSW@70", 5], ["S@60", 1]], rvTier: "yellow" }) },
     { point: "a", frame: 1300, inner: ring(), outer: ring({ rvOnly: [["S@60", 1]], lwOnly: [["N@55", 1]] }) },
     { point: "a", frame: 1900, error: "timeout of 10000ms exceeded", source: "librewxr-tile" },
     { point: "b", error: "timeout of 10000ms exceeded", source: "librewxr-index" },
@@ -85,6 +101,8 @@ test("summarize ranks the points that disagree most often, and counts a frame on
     { key: "S@60", rows: 2, max: 1 },
   ]);
   assert.deepEqual(a.rings.outer.lwOnlyTop, [{ key: "N@55", rows: 1, max: 1 }]);
+  assert.deepEqual(a.rings.inner.tiers, { "calm/calm": 3 });
+  assert.deepEqual(a.rings.outer.tiers, { "calm/calm": 2, "yellow/calm": 1 });
   assert.equal(b.rows, 0);
   assert.deepEqual(b.errors, { "librewxr-index": 1 });
 });
