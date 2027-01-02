@@ -1,14 +1,17 @@
 // Pins the numbers of LayoutPi's overlay shell in
 // `client/src/ui/piShellGeometry.js` (CommonJS, so these tests run the real
 // module) and their copy in `components/ambient/LayoutPi/styles.css`:
-//   - the shell's variant values, the one the priority-views gate alone
-//     selects (no localStorage key of its own), and the root attributes
-//     LayoutPi derives from them (none at all for the grid shell);
+//   - the shell's variant values, the one every LayoutPi takes (no gate,
+//     no localStorage key, no development switch), and the root attributes
+//     LayoutPi derives from them (none at all for the grid shell, which
+//     nothing selects any more);
 //   - the geometry on the 800 × 480 panel: rail x 490–790 and y 10 to at
 //     most 412, a 490 × 422 cleared map zone, a 58 px dock band, a 210 px
-//     view strip;
+//     view strip; and on a wider one (1024 × 640): the same rail, dock and
+//     590 px sheet, so a 434 px view strip;
 //   - the map offsets WeatherMap's centring consumes, and where they put
-//     the marker: (245, 211) in MID, the centre in MIN, (105, 211) in views;
+//     the marker: (245, 211) in MID, the centre in MIN, (105, 211) in views
+//     (the same (−140, 0) shift at every width);
 //   - the map-chrome insets (attribution beside the rail, never under it)
 //     and the survey popup's auto-pan padding (never under rail or dock);
 //   - the CSS: custom properties equal to the module, every rule naming a
@@ -16,9 +19,11 @@
 //     transform / opacity only with `visibility` as a 0s step (boxes stay
 //     laid out, hidden once their slide or fade ends; in MIN the dock cell
 //     then leaves the render by a discrete `display` step, behind
-//     `@supports`), nothing infinite, no will-change but the view sheet's
-//     and the views' shield's, and no `visibility: visible` anywhere in
-//     client/src;
+//     `@supports`), nothing infinite, no will-change but the view sheet's,
+//     the views' shield's and the stacked rail frame's (the taller panels'
+//     rail, which also stays painted and opaque through MIN: a measured
+//     exception, the 7" glance rail keeps none), and no
+//     `visibility: visible` anywhere in client/src;
 //   - the map chrome in WeatherMap/styles.css: the per-state insets the
 //     shell's root declares equal chromeFor, every rule reading them is
 //     gated, the attribution moves by transform in step with the shell, and
@@ -137,12 +142,12 @@ const {
   parsePiShellVariant,
   piShellForm,
   piShellRootAttributes,
-  shellVariantFor,
   railLeft,
   railMaxHeight,
   clearedZone,
   railOffsetFor,
   viewPaneShift,
+  sheetLeftFor,
   markerPoint,
   chromeFor,
   popupAutoPanPadding,
@@ -208,6 +213,10 @@ const stripComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, "");
  * @returns {Array<{selector: string, body: string}>} rules in source order
  */
 // The view sheet's warm pose: one idle frame per view host at rest, the warm-up test.
+// The stacked rail's frame (the taller panels, `data-pi-rail="stacked"`): a third holder of a permanent will-change,
+// the measured exception (a 10.1" kiosk, 2027-01-01: LayoutPi/styles.css, the `[data-pi-rail="stacked"]` block). The
+// 7" glance rail (no `data-pi-rail`) has none.
+const STACKED_RAIL = '.layout[data-pi-shell][data-pi-rail="stacked"] .railFrame';
 const WARM_POSE = '.layout[data-pi-shell][data-pi-state="mid"][data-pi-warm] .sheet, .layout[data-pi-shell][data-pi-state="min"][data-pi-warm] .sheet';
 
 const rulesOf = (css) =>
@@ -359,18 +368,23 @@ test("variants: form and root attributes per variant; none at all for the grid s
 // JS source without its comments (block and whole-line).
 const jsCode = (src) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
-test("activation: the overlay shell's form 1 under the priority views, the grid shell elsewhere; no key of its own", () => {
+test("activation: the overlay shell's form 1 on every LayoutPi, whatever the viewport's height; no gate and no key of its own", () => {
   assert.equal(SHIPPED_SHELL_VARIANT, "d1");
   assert.ok(PI_SHELL_VARIANTS.includes(SHIPPED_SHELL_VARIANT));
-  assert.equal(shellVariantFor(true), "d1");
-  assert.equal(shellVariantFor(false), null);
-  // At 800 × 480: the overlay shell's form 1 root, with no variant attribute.
-  assert.deepEqual(piShellRootAttributes(shellVariantFor(true)), { "data-pi-shell": "d1", "data-pi-form": "1" });
-  assert.deepEqual(piShellRootAttributes(shellVariantFor(false)), {});
-  assert.equal(piShellForm(shellVariantFor(true)), 1);
-  assert.deepEqual(railOffsetFor("min", shellVariantFor(true)), { x: 0, y: 0 }, "MIN recentres (not d1-still's MID anchor)");
-  assert.equal(railOffsetFor("mid", shellVariantFor(false)), null, "the grid shell keeps its own offset logic");
-  assert.match(PI_LAYOUT_JS, /export function piShellVariant\(\) \{\s*return shellVariantFor\(priorityViewsEnabled\(\)\);\s*\}/);
+  // The overlay shell's form 1 root, with no variant attribute.
+  assert.deepEqual(piShellRootAttributes(SHIPPED_SHELL_VARIANT), { "data-pi-shell": "d1", "data-pi-form": "1" });
+  assert.equal(piShellForm(SHIPPED_SHELL_VARIANT), 1);
+  assert.deepEqual(railOffsetFor("min", SHIPPED_SHELL_VARIANT), { x: 0, y: 0 }, "MIN recentres (not d1-still's MID anchor)");
+  // The grid shell (a null variant) has no root attribute and no offset of the module's. Nothing selects it any
+  // more: its branches in LayoutPi, its stylesheet and WeatherMap are kept, unreachable (ROADMAP.md, technical debt).
+  assert.deepEqual(piShellRootAttributes(null), {});
+  assert.equal(railOffsetFor("mid", null), null);
+  // The rule: a constant. Neither the priority-views gate (which picks the rail's content) nor the viewport's height
+  // nor a storage key decides the shell, and the geometry module no longer maps the gate to a shell.
+  assert.match(PI_LAYOUT_JS, /export function piShellVariant\(\) \{\s*return SHIPPED_SHELL_VARIANT;\s*\}/);
+  assert.equal((jsCode(PI_LAYOUT_JS).match(/\bSHIPPED_SHELL_VARIANT\b/g) || []).length, 2, "the import and the return");
+  assert.equal((jsCode(PI_LAYOUT_JS).match(/\bpriorityViewsEnabled\b/g) || []).length, 1, "its definition only: the shell never asks the gate");
+  assert.doesNotMatch(fs.readFileSync(path.join(SRC_DIR, "ui", "piShellGeometry.js"), "utf8"), /\bshellVariantFor\b/);
 });
 
 test("activation: no client code reads or writes a piShell localStorage key", () => {
@@ -444,7 +458,9 @@ test("offsets are frozen and identity-stable (safe in React dependency arrays)",
   const shift = viewPaneShift(W);
   assert.ok(Object.isFrozen(shift));
   assert.equal(viewPaneShift(W), shift, "same width → same object");
-  assert.notEqual(viewPaneShift(819), shift, "new width → new object");
+  // The sheet's width is fixed, so the shift is the same on every width
+  // from 800 px up.
+  assert.equal(viewPaneShift(1024), shift, "a wider panel → the same shift");
 });
 
 test("marker: (245, 211) in MID, centre in MIN, (105, 211) in views by the panes' (−140, 0) translate", () => {
@@ -464,6 +480,17 @@ test("marker: (245, 211) in MID, centre in MIN, (105, 211) in views by the panes
     assert.deepEqual(at(view), { x: SHELL_GEOMETRY.sheetLeft / 2, y: 211 }, view);
   }
   assert.deepEqual(at("max"), { x: 105, y: 211 });
+  // A 590 px sheet on every panel. On 1024 × 640 (the 10.1") the strip
+  // beside it is 434 px and the marker sits at its centre, moved by the
+  // same (−140, 0).
+  assert.equal(SHELL_GEOMETRY.sheetWidth, 590);
+  assert.equal(sheetLeftFor(W), SHELL_GEOMETRY.sheetLeft);
+  assert.equal(sheetLeftFor(1024), 434);
+  assert.equal(sheetLeftFor(890), 300);
+  assert.deepEqual(at("mid", "d1", 1024, 640), { x: 357, y: 291 });
+  assert.deepEqual(viewPaneShift(1024), { x: -140, y: 0 });
+  assert.deepEqual(at("max", "d1", 1024, 640), { x: sheetLeftFor(1024) / 2, y: 291 });
+  assert.equal(1024 - chromeFor("max", 1024).railVisibleWidth, sheetLeftFor(1024) - ATTRIBUTION_EDGE_GAP);
   // d1-still: 155 px left of and 29 px above the centre in MIN.
   assert.deepEqual(at("min", "d1-still"), { x: 400 - 155, y: 240 - 29 });
   // Pan vectors (view centre moves by these, Leaflet panBy sign).
@@ -475,7 +502,10 @@ test("marker: (245, 211) in MID, centre in MIN, (105, 211) in views by the panes
   // cleared zone.
   const wide = clearedZone(819, H);
   assert.deepEqual(at("mid", "d1", 819), { x: wide.width / 2, y: wide.height / 2 });
-  assert.deepEqual(at("ai", "d1", 819), { x: 105, y: 211 });
+  // The 590 px sheet leaves that panel a 229 px strip (210 px until
+  // 2027-01, when the sheet started at x 210 on every width), the marker
+  // at its centre.
+  assert.deepEqual(at("ai", "d1", 819), { x: sheetLeftFor(819) / 2, y: 211 });
 });
 
 test("chrome: attribution 6 px beside the rail / sheet / edge and 2 px above the dock / edge, never under them", () => {
@@ -540,7 +570,7 @@ test("CSS: the shell's root declares the module's geometry and motion", () => {
   assert.equal(props.get("--pi-rail-top"), px(SHELL_GEOMETRY.railTop));
   assert.equal(props.get("--pi-rail-width"), px(SHELL_GEOMETRY.railWidth));
   assert.equal(props.get("--pi-rail-dock-gap"), px(SHELL_GEOMETRY.railDockGap));
-  assert.equal(props.get("--pi-sheet-left"), px(SHELL_GEOMETRY.sheetLeft));
+  assert.equal(props.get("--pi-sheet-left"), `calc(100vw - ${px(SHELL_GEOMETRY.sheetWidth)})`);
   assert.equal(props.get("--c-dock-height"), px(SHELL_GEOMETRY.dockHeight));
   assert.equal(props.get("--pi-shell-duration"), `${SHELL_MOTION.durationMs}ms`);
   assert.equal(props.get("--pi-shell-easing"), SHELL_MOTION.easing);
@@ -584,7 +614,7 @@ test("CSS: the overlay shell moves by transform / opacity only — `visibility` 
   // shield's). The sheet's warm pose adds `opacity` to the sheet's own, for one idle frame per view host (the warm-up
   // test).
   const willChange = rulesOf(LAYOUT_PI_CSS).filter((r) => /will-change/.test(r.body));
-  assert.deepEqual(willChange.map((r) => r.selector), [".layout[data-pi-shell] .sheet", WARM_POSE, ".layout[data-pi-shell] .shield"]);
+  assert.deepEqual(willChange.map((r) => r.selector), [STACKED_RAIL, ".layout[data-pi-shell] .sheet", WARM_POSE, ".layout[data-pi-shell] .shield"]);
   for (const r of willChange) assert.match(r.body, r.selector === WARM_POSE ? /(?:^|;)\s*will-change:\s*transform, opacity;/ : /(?:^|;)\s*will-change:\s*transform;/, r.selector);
   // The sheet's will-change is permanent, its layer is not: closed (MID, MIN) the sheet is
   // `visibility: hidden`, paints nothing, and Chromium keeps no layer for it; the layer is made at each opening
@@ -1447,7 +1477,7 @@ test("views' shield: it has its own layer (will-change: transform) only while it
   // In LayoutPi's stylesheet, only the sheet and the views' shield carry a will-change (both `transform`; the sheet's
   // warm pose `transform, opacity`, the warm-up test).
   const holders = rulesOf(LAYOUT_PI_CSS).filter((r) => /(?:^|;)\s*will-change\s*:/.test(r.body));
-  assert.deepEqual(holders.map((r) => r.selector), [".layout[data-pi-shell] .sheet", WARM_POSE, ".layout[data-pi-shell] .shield"]);
+  assert.deepEqual(holders.map((r) => r.selector), [STACKED_RAIL, ".layout[data-pi-shell] .sheet", WARM_POSE, ".layout[data-pi-shell] .shield"]);
   assert.match(ruleBody(LAYOUT_PI_CSS, ".layout[data-pi-shell] .shield"), /(?:^|;)\s*will-change:\s*transform;/);
   // Not the dock band's shield or its double-tap guard: no rule naming them (active or not, reduced motion
   // included) sets one, and none names the views' shield with them.
@@ -1583,7 +1613,7 @@ test("views: every hidden view host is laid out AND painted once before its firs
   assert.doesNotMatch(WARMUP_JS, /setAttribute|removeAttribute/, "the attributes are the scheduler's alone");
   // LayoutPi: the four hosts, conditions and alert first (the overlay shell, under the priority views only), at rest
   // with the sheet closed (MID or MIN, settled) and the data in; nothing under the grid shell.
-  assert.match(LAYOUT_PI_JS, /\(shellVariant !== null && priority\s*\? \[\s*\{ state: "conditions", ref: conditionsHostRef \},\s*\{ state: "alert", ref: alertHostRef \},\s*\{ state: "ai", ref: aiHostRef \},\s*\{ state: "max", ref: forecastHostRef \},\s*\]\s*: NO_WARM_HOSTS\),\s*\[shellVariant, priority\],/);
+  assert.match(LAYOUT_PI_JS, /if \(shellVariant === null\) return NO_WARM_HOSTS;\s*(\/\/[^\n]*\n\s*)*const sheetHosts = \[\s*\{ state: "ai", ref: aiHostRef \},\s*\{ state: "max", ref: forecastHostRef \},\s*\];\s*return priority\s*\? \[\s*\{ state: "conditions", ref: conditionsHostRef \},\s*\{ state: "alert", ref: alertHostRef \},\s*\.\.\.sheetHosts,\s*\]\s*: sheetHosts;\s*\},\s*\[shellVariant, priority\],/);
   assert.match(LAYOUT_PI_JS, /useHostWarmup\(warmHosts, shellVariant !== null && \(atMid \|\| focused\) && shell\.settled && currentWeatherData != null, rootRef, sheetRef, styleWarm\);/);
   // The style warm-up (ui/styleWarmup.js, test/styleWarmup.test.js): with the priority views under the overlay shell,
   // the same scheduler runs the style warm-up of the alert's switch once the alert host is warm — its elements LayoutPi's
@@ -2226,7 +2256,7 @@ test("JSX: LayoutPi runs the timing hook on its own refs; the hook sets the dock
   assert.match(LAYOUT_PI_JS, /const \[shellElements\] = useState\(createShellElements\);/);
   assert.match(LAYOUT_PI_JS, /shellElements=\{shellVariant \? shellElements : undefined\}/);
   assert.match(LAYOUT_PI_JS, /const shownState = shellVariant \? shell\.chromeState : piLayoutState \|\| "mid";/);
-  assert.match(LAYOUT_PI_JS, /ref=\{rootRef\}\s*className=\{styles\.layout\}\s*data-pi-state=\{shownState\}\s*\{\.\.\.piShellRootAttributes\(shellVariant\)\}\s*\{\.\.\.shell\.attributes\}/);
+  assert.match(LAYOUT_PI_JS, /ref=\{rootRef\}\s*className=\{styles\.layout\}\s*data-pi-state=\{shownState\}\s*(\/\/[^\n]*\n\s*)*data-pi-rail=\{shellVariant !== null && !priority \? "stacked" : undefined\}\s*\{\.\.\.piShellRootAttributes\(shellVariant\)\}\s*\{\.\.\.shell\.attributes\}/);
   // No transitionend handler anywhere in the shell: the end signal is the
   // transitions' own Animation.finished (useShellTiming).
   assert.doesNotMatch(LAYOUT_PI_JS, /onTransitionEnd/);
@@ -2684,7 +2714,7 @@ test("motion: overlays leave in 100 ms and arrive at 150–300 ms — every tran
   for (const { rel, selector, body } of d1RulesEverywhere()) {
     assert.doesNotMatch(body, /\banimation\b|\binfinite\b/, `${rel}: ${selector}`);
     // will-change: the sheet's (its warm pose's too) and the views' shield's alone (the test above pins them).
-    if (![".layout[data-pi-shell] .sheet", WARM_POSE, ".layout[data-pi-shell] .shield"].includes(selector)) assert.doesNotMatch(body, /will-change/, `${rel}: ${selector}`);
+    if (![STACKED_RAIL, ".layout[data-pi-shell] .sheet", WARM_POSE, ".layout[data-pi-shell] .shield"].includes(selector)) assert.doesNotMatch(body, /will-change/, `${rel}: ${selector}`);
     for (const { item, prop, duration, delay } of transitionItems(body)) {
       if (prop === "none") continue;
       // The dock cell's MIN-only discrete step (DOCK_MIN_STEP).
@@ -2798,7 +2828,7 @@ test("pre-mount: the legend's chip, raised chip and card, the scrubber and the F
   assert.doesNotMatch(RADAR_TIMELINE_JS, /\buseEffect\b|\bsetInterval\(\(\) => set/);
   assert.match(RADAR_TIMELINE_JS, /shellLive: PropTypes\.bool,/);
   // FloatingMiniBanner: always mounted under the overlay shell, live in MIN only.
-  assert.match(LAYOUT_PI_JS, /\{shellVariant\s*\? <FloatingMiniBanner guardTaps=\{priority\} onExpand=\{\(\) => setPiLayoutState\("mid"\)\} shellLive=\{focused\} overlayRef=\{shellElements\.overlayRef\} \/>\s*: focused && <FloatingMiniBanner guardTaps=\{priority\} onExpand=\{\(\) => setPiLayoutState\("mid"\)\} \/>\}/);
+  assert.match(LAYOUT_PI_JS, /\{shellVariant\s*\? <FloatingMiniBanner guardTaps onExpand=\{\(\) => setPiLayoutState\("mid"\)\} shellLive=\{focused\} overlayRef=\{shellElements\.overlayRef\} \/>\s*: focused && <FloatingMiniBanner guardTaps=\{priority\} onExpand=\{\(\) => setPiLayoutState\("mid"\)\} \/>\}/);
   assert.match(FMB_JS, /data-pi-overlay-el=\{shellLive === undefined \? undefined : "banner"\}\s*inert=\{shellLive === false\}/);
   assert.match(FMB_JS, /shellLive: PropTypes\.bool,/);
   assert.doesNotMatch(FMB_JS, /\buseEffect\b/);
@@ -2912,7 +2942,7 @@ test("scrubber: the flag survives the dock's timeline button (MIN and the flag i
   assert.equal(scrubberFlagClears(null, undefined), false);
   // LayoutPi wiring.
   assert.match(LAYOUT_PI_JS, /const scrubberGone = scrubberFlagClears\(piLayoutState, shellVariant \? shell\.settled : undefined\);/);
-  assert.match(LAYOUT_PI_JS, /if \(priority && scrubberGone && piScrubberOpen\) \{\s*setPiScrubberOpen\(false\);/);
+  assert.match(LAYOUT_PI_JS, /const scrubberInMin = shellVariant !== null;[\s\S]*?if \(scrubberInMin && scrubberGone && piScrubberOpen\) \{\s*setPiScrubberOpen\(false\);/);
   // The dock button still sets both in one handler.
   assert.match(CONTROL_BUTTONS_JS, /setPiScrubberOpen\(true\);\s*setPiLayoutState\("min"\);/);
 });
@@ -3067,10 +3097,15 @@ test("views: a view moves Leaflet's map pane by the CSS translate property, (−
   // The root's values give viewPaneShift's (−140, 0) on 800 px.
   const root = customProps(rulesOf(LAYOUT_PI_CSS).find((r) => r.selector === ".layout[data-pi-shell]").body);
   const px = (v) => Number(/^(-?\d+(?:\.\d+)?)px$/.exec(v)[1]);
-  assert.equal(px(root.get("--pi-sheet-left")), SHELL_GEOMETRY.sheetLeft);
+  const sheetLeftCss = /^calc\(100vw - (\d+)px\)$/.exec(root.get("--pi-sheet-left"));
+  assert.ok(sheetLeftCss, root.get("--pi-sheet-left"));
+  const cssSheetLeft = (w) => w - Number(sheetLeftCss[1]);
+  assert.equal(cssSheetLeft(W), SHELL_GEOMETRY.sheetLeft);
+  assert.equal(cssSheetLeft(1024), sheetLeftFor(1024));
   assert.equal(root.get("--pi-rail-span"), "calc(var(--pi-rail-width) + var(--pi-rail-right))");
   const railSpan = px(root.get("--pi-rail-width")) + px(root.get("--pi-rail-right"));
-  assert.equal((px(root.get("--pi-sheet-left")) + railSpan - W) / 2, viewPaneShift(W).x);
+  assert.equal((cssSheetLeft(W) + railSpan - W) / 2, viewPaneShift(W).x);
+  assert.equal((cssSheetLeft(1024) + railSpan - 1024) / 2, viewPaneShift(1024).x);
   assert.equal(viewPaneShift(W).x, -140);
   // Leaflet owns the pane's transform: no stylesheet sets one on it.
   for (const css of [WEATHER_MAP_CSS, LAYOUT_PI_CSS]) {
@@ -3243,11 +3278,14 @@ test("shell: no development switch in it — the press tint always on, no close 
   }
   assert.equal(fs.existsSync(path.join(AMBIENT_DIR, "LayoutPi", "useCloseMarks.js")), false);
   // ui/piLayout.js exports the gate, the views' list and the shell variant
-  // only; the only localStorage key it reads is forcePriorityViews.
+  // only; the only localStorage key it reads is forcePriorityViews (the
+  // rail's content, for windowed testing). Nothing turns the overlay shell
+  // off or back to the grid shell: no key, no function.
   const piLayout = fs.readFileSync(path.join(SRC_DIR, "ui", "piLayout.js"), "utf8");
   assert.deepEqual([...piLayout.matchAll(/export function (\w+)/g)].map((m) => m[1]), ["isPiMaxView", "priorityViewsEnabled", "piShellVariant"]);
   // Read once, through ui/cachedFlags.js.
   assert.deepEqual([...piLayout.matchAll(/createStorageFlag\(([^)]+)\)/g)].map((m) => m[1]), ['"forcePriorityViews"']);
+  for (const file of sources) assert.doesNotMatch(fs.readFileSync(file, "utf8"), /forceOverlayShell|overlayShellForced/, path.relative(SRC_DIR, file));
   assert.doesNotMatch(stripComments(piLayout), /localStorage\.getItem|matchMedia\(/);
   const specificity = (selector) => {
     const s2 = selector.replace(/:global\(([^)]*)\)/g, "$1").replace(/::[\w-]+/g, " ");
@@ -3256,4 +3294,27 @@ test("shell: no development switch in it — the press tint always on, no close 
   assert.deepEqual(specificity(".layout[data-pi-shell] [data-pi-press][data-pi-pressed][data-pi-pressed][data-pi-pressed]"), [6, 0]);
   assert.deepEqual(specificity(":global([data-pi-shell]) .headerRow .actionButton[data-pi-pressed][data-pi-pressed][data-pi-pressed][data-pi-pressed]"), [7, 0]);
   assert.deepEqual(specificity(":global([data-pi-shell]) .headerRow .actionButton[data-pi-pressed][data-pi-pressed][data-pi-pressed]::before"), [6, 1]);
+});
+
+// ------------------------------------------------------------- the stacked rail keeps its painted layer through MIN
+
+test("stacked rail: on the taller panels (above 540 px) the rail frame keeps a layer of its own and stays painted, opaque and off screen in MIN; the 7\" glance rail keeps its rules", () => {
+  // The attribute: constant for the mount, on the overlay shell without the priority views only.
+  assert.match(LAYOUT_PI_JS, /data-pi-rail=\{shellVariant !== null && !priority \? "stacked" : undefined\}/);
+  assert.equal((jsCode(LAYOUT_PI_JS).match(/data-pi-rail/g) || []).length, 1, "set in one place, never by a switch");
+  // Its two rules, and nothing else keyed on it.
+  const keyed = rulesOf(LAYOUT_PI_CSS).filter((r) => r.selector.includes("data-pi-rail"));
+  assert.deepEqual(keyed.map((r) => r.selector), [STACKED_RAIL, '.layout[data-pi-shell][data-pi-rail="stacked"][data-pi-state="min"] .railFrame']);
+  assert.match(keyed[0].body, /^\s*will-change:\s*transform;\s*$/);
+  const min = stripComments(keyed[1].body);
+  assert.match(min, /(?:^|;)\s*opacity:\s*1;/);
+  assert.match(min, /(?:^|;)\s*visibility:\s*inherit;/);
+  // Slide only: the frame's transform on the shell's clock, no fade, no visibility step.
+  assert.match(min, /(?:^|;)\s*transition:\s*transform var\(--pi-shell-duration\) var\(--pi-shell-easing\);/);
+  assert.doesNotMatch(min, /transform\s*:/, "MIN's off-screen pose stays the base rule's");
+  // The 7" rule is untouched: hidden and faded in MIN, no will-change on the plain rail frame.
+  const glance = ruleBody(LAYOUT_PI_CSS, '.layout[data-pi-shell][data-pi-state="min"] .railFrame');
+  assert.match(glance, /visibility:\s*hidden;/);
+  assert.match(glance, /opacity:\s*0;/);
+  assert.doesNotMatch(ruleBody(LAYOUT_PI_CSS, ".layout[data-pi-shell] .railFrame"), /will-change/);
 });

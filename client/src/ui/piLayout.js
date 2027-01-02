@@ -1,15 +1,18 @@
 /**
- * Helpers for the v3.3 "priority views" model — the short-viewport
- * kiosk variant of LayoutPi where the rail is a compact glance whose
- * entry points each expand into a full-rail priority view. See
- * `docs/v3.3-priority-views-design.md`.
+ * Helpers for LayoutPi's two questions: what the rail holds — the v3.3
+ * "priority views" model, the short-viewport kiosk variant where the rail
+ * is a compact glance whose entry points each expand into a full-rail
+ * priority view (`priorityViewsEnabled()`; see
+ * `docs/v3.3-priority-views-design.md`), or the stacked rail — and which
+ * shell lays it out (`piShellVariant()`: the overlay shell, on every
+ * LayoutPi).
  *
  * No React — safe to import anywhere (WeatherMap, LayoutPi). Loading it
  * makes the gate's cached flags (one MediaQueryList, made now, and one
  * localStorage read deferred to its first use; ui/cachedFlags.js).
  */
 
-import { shellVariantFor } from "./piShellGeometry";
+import { SHIPPED_SHELL_VARIANT } from "./piShellGeometry";
 import { createMediaQueryFlag, createStorageFlag } from "./cachedFlags";
 
 // The `piLayoutState` values that render as a full-rail "maximized" view —
@@ -52,8 +55,9 @@ export function isPiMaxView(state) {
  * non-touch monitors) keep the v3.2 stacked rail; LayoutDesktop and
  * LayoutMobile never render the priority views. Under LayoutPi the gate
  * is on for any viewport 540 CSS px tall or less — a phone held sideways
- * whose CSS viewport is 800 px wide or more included (untested) — and the
- * overlay shell with it (`piShellVariant()` below).
+ * whose CSS viewport is 800 px wide or more included (untested). It picks
+ * the rail's content only: the shell is the overlay shell at every height
+ * (`piShellVariant()` below).
  *
  * Activates **automatically on a short CSS viewport** via
  * `matchMedia("(max-height: 540px)")` — the CSS *viewport* height, NOT
@@ -118,31 +122,29 @@ export function priorityViewsEnabled() {
 /**
  * The LayoutPi shell: the overlay shell (map never resized; rail, dock
  * and view sheet floating over it; geometry and timing in
- * `ui/piShellGeometry.js`) whenever the priority-views model is on — the
- * 7" 800×480 panel, any LayoutPi viewport 540 CSS px tall or less, or
- * `forcePriorityViews` = "on" in a desktop window — and null otherwise:
- * the grid shell, on the stacked rail of the taller panels (e.g. the
- * 10.1" 1024×640). The priority-views gate alone decides; no localStorage
- * key of its own selects or disables the overlay shell.
+ * `ui/piShellGeometry.js`), on every LayoutPi, whatever the viewport's
+ * height — the 7" 800×480 panel and the taller ones (e.g. the 10.1"
+ * 1024×640) alike. No gate and no localStorage key selects or disables
+ * it. (Until 2027-01 the priority-views gate selected it, and the taller
+ * panels took the grid shell, which resized the map at every switch; that
+ * shell's code is still in LayoutPi, its stylesheet and WeatherMap, behind
+ * the null checks on this function's result, and can no longer run:
+ * ROADMAP.md, technical debt.)
  *
- * A non-null result alone does not mean LayoutPi is mounted (with
- * `forcePriorityViews` on, a 1280 px window renders LayoutDesktop): callers
- * outside LayoutPi must also require a non-null `piLayoutState`.
+ * So the shell and the rail's content are two questions. Ask this function
+ * for what the shell does (map offsets, dock, view sheet, the scrubber
+ * living in MIN, the double-tap guards); ask `priorityViewsEnabled()` for
+ * what the rail holds (the glance with its conditions and alert views at
+ * 540 px tall or less, the stacked rail above).
  *
- * Reads the priority-views gate only (no storage flag of its own), so a
- * render that calls it reads what the gate reads (`priorityViewsEnabled()`,
- * Purity). How often each caller reads it is decided by its compiled
- * render, not by this source: in the compiled bundle,
- * LayoutPi reads it once per mount, WeatherMap's useRailOffset again when
- * the shell's map state changes, ControlButtons when `inPiDock` changes,
- * and nothing pins LayoutPi's memoization (LayoutPi/useShellTiming.js). A
- * viewport crossing 540 px under a mounted LayoutPi (a resized desktop
- * window, never a kiosk) can therefore leave the map's offset and the
- * shell disagreeing until LayoutPi's next mount: reload (ROADMAP.md,
- * technical debt).
+ * The result alone does not mean LayoutPi is mounted (LayoutDesktop and
+ * LayoutMobile get the same value): callers outside LayoutPi must also
+ * require a non-null `piLayoutState`.
  *
- * @returns {?string} "d1" (the overlay shell) under the priority views, or null for the grid shell
+ * A constant: a render that calls it reads no DOM and no storage.
+ *
+ * @returns {string} "d1", the overlay shell's shipped form
  */
 export function piShellVariant() {
-  return shellVariantFor(priorityViewsEnabled());
+  return SHIPPED_SHELL_VARIANT;
 }

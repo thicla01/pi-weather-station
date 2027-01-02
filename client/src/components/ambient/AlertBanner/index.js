@@ -53,7 +53,7 @@ import styles from "./styles.css";
  *     severity chip + source + ellipsized title); the multi-alert counter
  *     becomes a **tap-to-cycle** control, replacing the `AlertMiniCards`
  *     stack (dropped from the Pi rail). Tapping the row still toggles
- *     `AlertDetailInline` (v3.2 stacked rail).
+ *     `AlertDetailInline` (the stacked rail, above 540 px).
  *   - **v3.3 priority views** (`priorityViewsEnabled()`, opt-in / short
  *     7"): the gov card is instead a **2-line** compact card (tags + ⤢ on
  *     row 1, title + "1 / N" on row 2), and the WHOLE card is one
@@ -69,7 +69,7 @@ import styles from "./styles.css";
  *     the card arms the double-tap guard (`useTapGuard`, `ui/tapGuard.js`;
  *     Document 9, point 6): for 300 ms a second tap within 60 × 58 px of the
  *     first is swallowed instead of closing the view it just opened. The ⤢
- *     exists only here — the v3.2 rail (the 10.1" panels) and desktop /
+ *     exists only here — the stacked rail (the 10.1" panels) and desktop /
  *     mobile have none: their head row toggles `AlertDetailInline` in place.
  *   - The **radar branch is suppressed** — `NowcastLine` is the always-
  *     present radar surface on Pi, so rendering it here too would double

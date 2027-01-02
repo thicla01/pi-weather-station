@@ -538,9 +538,9 @@ test("back-button exception: the DOM guard asks onBack on pointerdown only and s
   guard.dispose();
 });
 
-test("pose: the guard is posed by the dock's view buttons, the hero's ⤢ and the FloatingMiniBanner (on the priority views only, test below; never the focus button); the views' back buttons carry data-pi-back", () => {
+test("pose: the guard is posed by the dock's view buttons, the hero's ⤢ and the FloatingMiniBanner (on LayoutPi's overlay shell only, tests below; never the focus button); the views' back buttons carry data-pi-back", () => {
   const dock = read("components/ambient/ControlButtons/index.js");
-  // Through guardViewTap, which arms it on the priority views only (test below).
+  // Through guardViewTap, which arms it on the overlay shell's dock only (test below).
   assert.match(dock, /onClick=\{\(e\) => \{ guardViewTap\(e\); setPiLayoutState\("ai"\); \}\}/);
   assert.match(dock, /onClick=\{\(e\) => \{ guardViewTap\(e\); setPiLayoutState\("max"\); \}\}/);
   assert.equal((dock.match(/guardViewTap\(/g) || []).length, 2);
@@ -851,7 +851,7 @@ test("timeline guard: the dock's timeline button arms the guard on the overlay s
   assert.equal((timeline.match(/guardTap\(/g) || []).length, 1);
   assert.doesNotMatch(timeline, /^\s*guardTap\(e\);/m, "no unconditional guard");
   assert.match(dock, /const dockOverflow = inPiDock && piShellVariant\(\) !== null;/);
-  // The in-place toggle (the 10.1" rail, desktop, mobile) arms nothing.
+  // The in-place toggle (desktop, mobile) arms nothing.
   const inPlace = timeline.slice(timeline.indexOf("} else {"));
   assert.match(inPlace, /toggleRadarTimelineVisible\(\);/);
   assert.doesNotMatch(inPlace, /guardTap/);
@@ -993,12 +993,16 @@ test("back-button exception: DOM — a gesture begun inside the window that pass
   assert.equal(clock.pending(), 0);
 });
 
-// ------------------------------------------------------------- the dock's AI / forecast guard on the priority views only
+// ------------------------------------------------------------- the dock's AI / forecast guard on the overlay shell's dock only
 
-test("pose: the dock's AI and forecast buttons arm the guard only on the priority views, never on the 10.1\" stacked rail, where the buttons stay", () => {
+test("pose: the dock's AI and forecast buttons arm the guard on the overlay shell's dock only: every LayoutPi, the 10.1\" stacked rail included (its views open in the sheet too); never LayoutDesktop or LayoutMobile", () => {
   const dock = read("components/ambient/ControlButtons/index.js");
-  // The gate: priority views on (≤ 540 px CSS height, or forced) inside LayoutPi.
-  assert.match(dock, /const inPriorityDock = priorityViewsEnabled\(\) && piLayoutState != null;/);
+  // The gate: the overlay shell's dock, i.e. a mounted LayoutPi (piLayoutState non-null), whatever its rail holds.
+  // Not the priority-views gate: the dock never asks it.
+  assert.match(dock, /const inPiDock = piLayoutState != null;/);
+  assert.doesNotMatch(dock.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, ""), /priorityViewsEnabled/);
+  assert.match(dock, /const dockOverflow = inPiDock && piShellVariant\(\) !== null;/);
+  assert.match(dock, /const inPriorityDock = dockOverflow;/);
   assert.match(dock, /const guardViewTap = \(e\) => \{\s*if \(inPriorityDock\) guardTap\(e\);\s*\};/);
   // Both buttons still render on any LayoutPi dock (the 10.1" keeps its AI and forecast access), and arm
   // through guardViewTap only.
@@ -1012,9 +1016,9 @@ test("pose: the dock's AI and forecast buttons arm the guard only on the priorit
   assert.equal((dock.match(/guardTap\(e\)/g) || []).length, 2);
 });
 
-// ------------------------------------------------------------- the FloatingMiniBanner's guard on the priority views only
+// ------------------------------------------------------------- the FloatingMiniBanner's guard on LayoutPi's overlay shell only
 
-test("pose: the FloatingMiniBanner arms the guard on the priority views only: LayoutPi hands it the model it renders on both its mounts; LayoutDesktop (forcePriorityViews in a 1280 px window included) and LayoutMobile hand it nothing", () => {
+test("pose: the FloatingMiniBanner arms the guard on LayoutPi's overlay shell only: LayoutPi hands it `guardTaps` on that shell's mount, whatever the rail holds; LayoutDesktop (forcePriorityViews in a 1280 px window included) and LayoutMobile hand it nothing", () => {
   // Code only: the comments may name the prop.
   const code = (rel) => read(rel).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
   const fmb = code("components/ambient/FloatingMiniBanner/index.js");
@@ -1023,14 +1027,16 @@ test("pose: the FloatingMiniBanner arms the guard on the priority views only: La
   // A boolean prop, false unless passed (a destructuring default, never defaultProps).
   assert.match(fmb, /\bguardTaps = false\b/);
   assert.match(fmb, /guardTaps: PropTypes\.bool,/);
-  // No gate of its own: it follows the model LayoutPi renders (the dock's scope, ControlButtons inPriorityDock).
+  // No gate of its own: LayoutPi decides (the dock's scope, ControlButtons inPriorityDock).
   assert.doesNotMatch(fmb, /priorityViewsEnabled|piShellVariant|PiLayout(?:Mounted)?Context/);
   const layoutPi = code("components/ambient/LayoutPi/index.js");
   assert.match(layoutPi, /const priority = priorityViewsEnabled\(\);/);
   const mounts = (src) => src.match(/<FloatingMiniBanner\b[\s\S]*?\/>/g) || [];
   const pi = mounts(layoutPi);
-  assert.equal(pi.length, 2, "the overlay shell's mount and the stacked rail's MIN");
-  for (const m of pi) assert.match(m, /^<FloatingMiniBanner guardTaps=\{priority\} onExpand=/, m);
+  assert.equal(pi.length, 2, "the overlay shell's mount and the grid shell's MIN (unreachable, kept until that shell is removed)");
+  // Always under the overlay shell; the grid shell's mount keeps the model it had.
+  assert.match(pi[0], /^<FloatingMiniBanner guardTaps onExpand=/, pi[0]);
+  assert.match(pi[1], /^<FloatingMiniBanner guardTaps=\{priority\} onExpand=/, pi[1]);
   for (const rel of ["components/ambient/LayoutDesktop/index.js", "components/ambient/LayoutMobile/index.js"]) {
     const found = mounts(code(rel));
     assert.equal(found.length, 1, rel);

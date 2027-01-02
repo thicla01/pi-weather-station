@@ -552,8 +552,8 @@
 
 
 /* ============================================================
- * LayoutPi's overlay-shell dock (`[data-pi-shell]`, set under the
- * priority-views model). Gated: the chip sits in every BottomDock
+ * LayoutPi's overlay-shell dock (`[data-pi-shell]`, set on every
+ * LayoutPi). Gated: the chip sits in every BottomDock
  * (desktop with its label, phones as a 36 px disc), where a wider hit
  * area could reach the neighbouring button.
  * ============================================================ */

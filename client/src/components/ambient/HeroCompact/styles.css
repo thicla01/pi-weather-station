@@ -312,7 +312,8 @@
 }
 
 /* The hero's ⤢ on the overlay shell's rail (`[data-pi-shell]`, set on
- * LayoutPi under the priority-views model; LayoutMobile never carries it):
+ * every LayoutPi, and the ⤢ shows under the priority views only;
+ * LayoutMobile never carries the attribute):
  * - raised 4 px (top 6 instead of 10), so the 28 px square clears the
  *   first line of a long label, which now starts level with the numeral
  *   (`.inlineCond` above);

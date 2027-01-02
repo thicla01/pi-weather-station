@@ -329,7 +329,7 @@ Since v2.15 (Direction C introduced in v2.14 with `LayoutPi` + `LayoutDesktop`; 
 | Width | Layout | Audience |
 |---|---|---|
 | ≤ 799 px | **LayoutMobile** | Phone portrait (375-430 px iPhone / Android) — single scrollable column, mini radar with maximize button, pull-to-refresh |
-| 800-1279 px | **LayoutPi** | 7" / 10" Pi kiosk + small windows — map + rail split driven by `piLayoutState`: MIN (radar only) / MID (default split) / MAX (map thumbnail, forecast fills the rail) + the full-rail `ai` view; a ≤ 540 px-high viewport (e.g. the 7" 800×480) swaps the rail for the v3.3 priority-views glance (+ `conditions` / `alert` views) and the grid for the overlay shell (map filling the viewport, never resized; rail, dock band and view sheet floating over it) — state diagram in the `LayoutPi` JSDoc |
+| 800-1279 px | **LayoutPi** | 7" / 10" Pi kiosk + small windows — the overlay shell (map filling the viewport, never resized; rail, dock band and view sheet floating over it), driven by `piLayoutState`: MIN (radar only) / MID (default: rail and dock over the map) / MAX (forecast in the view sheet) + the `ai` view; a ≤ 540 px-high viewport (e.g. the 7" 800×480) swaps the stacked rail for the v3.3 priority-views glance (+ `conditions` / `alert` views) — state diagram in the `LayoutPi` JSDoc |
 | ≥ 1280 px | **LayoutDesktop** | HD monitor + desktop — full-bleed map background, floating HeroBand + rail, the `RadarFocusControl` overlay button hides them for full radar view |
 
 Full layout reference (with safe-area / PWA notes) in [`docs/ui-layout_fr.md`](docs/ui-layout_fr.md) and [`_en.md`](docs/ui-layout_en.md).
@@ -366,10 +366,10 @@ App                               Root — mounts the overlays and AmbientLayers
 │       │   │                          failed-tile cooldown (no 429 storm)
 │       │   ├── MapResizer            invalidateSize on every container resize
 │       │   │                          (ResizeObserver) + mobile maximize recenter
-│       │   │                          (the 7" overlay shell never resizes the map)
+│       │   │                          (LayoutPi's overlay shell never resizes the map)
 │       │   ├── PanHandler            Programmatic re-centering with rail-offset math
 │       │   ├── RailOffsetTracker     Pans marker when rail width changes
-│       │   │                          (7" overlay shell: per-state offset; a view
+│       │   │                          (LayoutPi's shell: per-state offset; a view
 │       │   │                           translates the map panes instead)
 │       │   ├── MapInertia            Drag inertia off under the OS reduced-motion
 │       │   │                          preference, followed live (ui/mapMotion.js)
@@ -464,7 +464,7 @@ App                               Root — mounts the overlays and AmbientLayers
 │       │   └── DailyForecastColumns  (minmax(0,1fr) grid + sub-799px tightening)
 │       ├── AiSummaryInline    [D/M]  Claude summary w/ maximize button
 │       ├── AiView              [Pi]  Full-rail "ai" state, every Pi panel (fetches
-│       │                             via components/hooks/useAiSummary; the 7" shell
+│       │                             via components/hooks/useAiSummary; the shell
 │       │                             keeps it mounted, active only while open)
 │       ├── ConditionsView / AlertView   [Pi]  v3.3 priority views (≤ 540 px
 │       │                                      height only)
@@ -481,7 +481,7 @@ App                               Root — mounts the overlays and AmbientLayers
 │           │   │                     via data-dock-priority="secondary". The 7"
 │           │   │                     dock moves marker, legend, rings and debug
 │           │   │                     into a "···" menu
-│           │   ├── DockOverflowMenu  [Pi 7"] "···" menu of the overlay shell's dock
+│           │   ├── DockOverflowMenu  [Pi]    "···" menu of the overlay shell's dock
 │           │   └── PlacesPopover     Favorite locations (mounted while open)
 │           └── HealthIndicator       Coloured dot + popover — polls /api/health,
 │                                     green/yellow/red, listing failing services
@@ -489,7 +489,7 @@ App                               Root — mounts the overlays and AmbientLayers
 └── ScreenSaver                   Sleep-mode stage 1 (clock) + stage 2 (anti-burn-in dot)
 ```
 
-**LayoutPi's 7" overlay shell.** `LayoutPi/useShellTiming.js` (one state update per switch, shields, waits on the motion's own end), `useHostWarmup.js` (with `ui/sheetWarmup.js` and `ui/styleWarmup.js`: hidden views laid out and painted ahead, the alert view's switch styled ahead while an alert is shown), `usePressTint.js` (`ui/pressTint.js`), `useTouchCancel.js`; geometry and timing rules in `ui/piShellGeometry.js`, the shell's element registry in `ui/shellElements.js`, the double-tap guard in `ui/tapGuard.js` + `hooks/useTapGuard.js`. These `ui/` modules are CommonJS, tested under `test/`.
+**LayoutPi's overlay shell** (every LayoutPi since 2027-01; the grid shell it replaced is still in the code, unreachable — ROADMAP › Technical debt). `LayoutPi/useShellTiming.js` (one state update per switch, shields, waits on the motion's own end), `useHostWarmup.js` (with `ui/sheetWarmup.js` and `ui/styleWarmup.js`: hidden views laid out and painted ahead, the alert view's switch styled ahead while an alert is shown), `usePressTint.js` (`ui/pressTint.js`), `useTouchCancel.js`; geometry and timing rules in `ui/piShellGeometry.js`, the shell's element registry in `ui/shellElements.js`, the double-tap guard in `ui/tapGuard.js` + `hooks/useTapGuard.js`. These `ui/` modules are CommonJS, tested under `test/`.
 
 The legacy v2 component tree (`InfoPanel` / `CurrentWeather` / `Clock` / `WeatherInfo` / `UvAqiBadges` / `Settings` / `Debug` / …) was **deleted in 2026-07**, together with the `experimentalUiC` flag that used to select it. The tree above is therefore the whole client at the surface level (leaf primitives such as `SourceBadge` or `DetailsPopover` are omitted) — there is no second UI path. Six directories sit under `client/src/components/` outside `ambient/`, and v3 consumes all of them:
 
@@ -584,15 +584,15 @@ Detected two ways, both live (no reload): `window.matchMedia` listeners where JS
 | Trigger | Effect |
 |---|---|
 | `width ≤ 799 px` | Switch to `LayoutMobile` (single column, mini radar with maximize button, pull-to-refresh) |
-| `width 800-1279 px` | `LayoutPi` (map + rail split on the stacked rail, overlay shell on the 7"; `piLayoutState` MIN / MID / MAX + the `ai` view) |
+| `width 800-1279 px` | `LayoutPi` (the overlay shell at every height; `piLayoutState` MIN / MID / MAX + the `ai` view) |
 | `width ≥ 1280 px` | `LayoutDesktop` (full-bleed map + floating panels + `RadarFocusControl` overlay button) |
 | `max-height ≤ 520 px` | SettingsPanel + DebugPanel switch to compact 2-column layouts; WeatherMap collapses the radar legend to its (i) chip where the map can't spare the room (timeline open; under LayoutPi's overlay shell the shell's state picks the legend's form instead, at any height: the chip in MID, a raised chip above the open scrubber, the card in MIN without it) and uses the compact timeline; on `LayoutMobile` in landscape the mini mapCard shrinks to 160 px. ChartTabs has no height gate. |
-| `max-height ≤ 540 px` (read by `priorityViewsEnabled()` in `ui/piLayout.js`, from a cached MediaQueryList that its own `change` listener keeps current — a change re-renders nothing by itself, and the compiled LayoutPi reads it once per mount, the React Compiler memoizing the argument-less call; also forceable via the `forcePriorityViews` localStorage key, read once per page load and again after another tab changes it — `ui/cachedFlags.js`) | `LayoutPi` switches to the v3.3 priority-views glance rail (+ `conditions` / `alert` full-rail views); the same gate selects LayoutPi's 7" overlay shell. Deliberately a **separate threshold** from 520 — don't unify the two queries |
+| `max-height ≤ 540 px` (read by `priorityViewsEnabled()` in `ui/piLayout.js`, from a cached MediaQueryList that its own `change` listener keeps current — a change re-renders nothing by itself, and the compiled LayoutPi reads it once per mount, the React Compiler memoizing the argument-less call; also forceable via the `forcePriorityViews` localStorage key, read once per page load and again after another tab changes it — `ui/cachedFlags.js`) | `LayoutPi` switches from the stacked rail to the v3.3 priority-views glance rail (+ `conditions` / `alert` views); the gate picks the rail's content only — the shell is the overlay shell at every height (`piShellVariant()`, a constant). Deliberately a **separate threshold** from 520 — don't unify the two queries |
 | `(max-width: 600px) and (orientation: portrait)` (was 479 px) | Dock hides `data-dock-priority="secondary"` buttons (timeline / arrows / legend / nearby alerts / auto / nightRed; timeline + legend stay while the mobile radar is maximized) — essentials only. Group spacing tightens further at ≤ 479 px |
 
 ### Font size zoom model
 
-Within the layouts, `zoom: var(--c-font-scale)` (S=0.85, M=1.0, L=1.15) is applied to the scrollable rail and the 7" overlay shell's view sheet only — `.rail` in `LayoutDesktop` and on LayoutPi's stacked rail; on the 7" overlay shell, `.railScroll` inside the unzoomed `.railFrame` (zoom on the positioned frame would scale its own offsets) and the view sheet's `.sheetInner`. Two boundaries were established by trial:
+Within the layouts, `zoom: var(--c-font-scale)` (S=0.85, M=1.0, L=1.15) is applied to the scrollable rail and LayoutPi's view sheet only — `.rail` in `LayoutDesktop`; on LayoutPi, `.railScroll` inside the unzoomed `.railFrame` (zoom on the positioned frame would scale its own offsets) and the view sheet's `.sheetInner`. Two boundaries were established by trial:
 
 - **Not the `AmbientLayers` root.** It broke positioning of `position: absolute` children, because `100dvh` references inside the layout no longer matched the zoomed root.
 - **Not `LayoutDesktop`'s `heroSlot`.** Phase 7 polish briefly zoomed it too, but `zoom` expands a box visually without updating the layout engine's geometry: at scale 1.15 the slot painted ~968 px wide while its declared width stayed 842, the (also zoomed) rail marched left, and the clock got clipped by a ~150 px overlap. The hero is large enough at native size, so it stays unzoomed; `heroSlot`'s `right` offset instead multiplies `--c-rail-width` by `--c-font-scale` so the gap to the rail holds at every preference.
@@ -655,8 +655,8 @@ boot
   → ambient/AiSummaryInline mounts (LayoutMobile / LayoutDesktop)
       → GET /api/weather-summary (if Anthropic key present)
       On LayoutPi the summary is not inline: ambient/AiView requests it only while
-      the IA view is open (mounted on demand on the stacked rail; kept mounted,
-      inactive, on the 7"), and fetches via components/hooks/useAiSummary
+      the IA view is open (kept mounted in the view sheet, inactive while
+      closed), and fetches via components/hooks/useAiSummary
   → ambient/IndoorBlock mounts → GET /api/indoor-temperature
   → useUpdateChecker polls GET /api/update-check (on mount + every 6 h); when
       updateAvailable (and not the skipped SHA) the dock shows an update
@@ -922,7 +922,7 @@ cd ~/pi-weather-station && git pull && bash deploy/install.sh
 
 **Consequences (as originally shipped on the v2 `InfoPanel`):** two compensations were required — `height: calc(100dvh / zoom)` to prevent grey areas or hidden controls, and a counter-zoom (`zoom: 1/parentZoom`) on chart wrappers so Chart.js measured the container in its natural coordinate space. *Both are gone as of 2026-07:* they were properties of the v2 panel, which was a full-height flex column with `zoom` on its outermost box. The v3 rail is absolutely positioned with explicit `top`/`bottom`, so its height is constrained independently of `zoom` and neither compensation is needed — `grep`ping for `100dvh / zoom` or a counter-zoom in `client/src/` now returns nothing.
 
-**Container, then and now:** the original context was the v2 `InfoPanel` container *(historical — that component was deleted in 2026-07)*. Since v3 the decision is unchanged but the container moved: within the layouts, `zoom` is applied to the scrollable rail and the 7" overlay shell's view sheet only — `.rail` in `LayoutDesktop` and on LayoutPi's stacked rail; on the 7" overlay shell, `.railScroll` inside the unzoomed `.railFrame` and the view sheet's `.sheetInner` (the `SettingsPanel` / `DebugPanel` overlays, rendered outside `.ambientRoot`, apply their own boosted `zoom` via `resolvePanelFontSizeZoom`). Applying it to the `AmbientLayers` root broke `position: absolute` children (`100dvh` references no longer matched the zoomed root), and applying it to `LayoutDesktop`'s `heroSlot` clipped the clock (zoom grows the painted box without updating layout geometry). See "Font size zoom model" in section 4 for both rejected placements.
+**Container, then and now:** the original context was the v2 `InfoPanel` container *(historical — that component was deleted in 2026-07)*. Since v3 the decision is unchanged but the container moved: within the layouts, `zoom` is applied to the scrollable rail and LayoutPi's view sheet only — `.rail` in `LayoutDesktop`; on LayoutPi, `.railScroll` inside the unzoomed `.railFrame` and the view sheet's `.sheetInner` (the `SettingsPanel` / `DebugPanel` overlays, rendered outside `.ambientRoot`, apply their own boosted `zoom` via `resolvePanelFontSizeZoom`). Applying it to the `AmbientLayers` root broke `position: absolute` children (`100dvh` references no longer matched the zoomed root), and applying it to `LayoutDesktop`'s `heroSlot` clipped the clock (zoom grows the painted box without updating layout geometry). See "Font size zoom model" in section 4 for both rejected placements.
 
 ---
 

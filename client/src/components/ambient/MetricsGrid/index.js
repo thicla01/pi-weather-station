@@ -50,9 +50,15 @@ const TIER_CLASS = {
  *   2×2 (the v3.2 stacked rail is unchanged).
  * @param {2|3} [props.columns] — grid columns. Default 2 (glance / stacked
  *   rail); 3 for the wide Conditions view (6 tiles → two themed rows).
+ * @param {boolean} [props.portalDetails] — render the UV `DetailsPopover`
+ *   through its portal (`position: fixed` on the body) instead of in
+ *   place. True on LayoutPi's stacked rail, whose frame (the overlay
+ *   shell's) is only as tall as its content and scrolls: an in-place
+ *   popover opened under the last row, below the frame's box, out of
+ *   sight. Default false (in place, as everywhere else).
  * @returns {JSX.Element} metrics grid slab
  */
-const MetricsGrid = ({ extended = false, columns = 2 }) => {
+const MetricsGrid = ({ extended = false, columns = 2, portalDetails = false }) => {
   const { currentWeatherData } = useContext(WeatherDataContext);
   const { speedUnit, pressureUnit, distanceUnit } = useContext(UiPrefsContext);
   const { t } = useTranslation();
@@ -108,6 +114,7 @@ const MetricsGrid = ({ extended = false, columns = 2 }) => {
           title={t("metrics.uv")}
           anchor="left"
           triggerRef={uvCellRef}
+          portal={portalDetails}
         >
           {uvT ? (
             <>
@@ -255,6 +262,9 @@ MetricsGrid.propTypes = {
   // Conditions view, where the 6 extended tiles read as two themed rows
   // (Wind/Gust/UV · Humidity/Pressure/Visibility).
   columns: PropTypes.oneOf([2, 3]),
+  // The UV popover through its portal (LayoutPi's stacked rail, a
+  // content-sized scroller that would hide it in place).
+  portalDetails: PropTypes.bool,
 };
 
 export default MetricsGrid;

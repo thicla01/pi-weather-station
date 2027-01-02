@@ -97,8 +97,8 @@
   display: none;
 }
 
-/* LayoutPi's overlay shell (`data-pi-shell` on the LayoutPi root, set under
- * the priority-views model). There MAX opens in an opaque view sheet that
+/* LayoutPi's overlay shell (`data-pi-shell` on the LayoutPi root, set on
+ * every LayoutPi). There MAX opens in an opaque view sheet that
  * has no padding of its own: the sheet is the card, so the maximized slab
  * drops its surface, border and radius and keeps a 12 px / 14 px inset (as
  * the design canvas draws the maximized forecast in the sheet, in

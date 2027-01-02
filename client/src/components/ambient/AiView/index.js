@@ -91,10 +91,10 @@ function splitSummary(summary, t, period) {
  * and, since 2026-10, the taller 10.1" panels' v3.2 stacked rail (neither rail
  * shows the AI prose inline, so without this view the summary is unreadable).
  *
- * Mounted lazily (LayoutPi's grid shell renders it only in the "ai" state)
- * so the paid Anthropic call fires on demand via `useAiSummary`, not as
- * background overhead. (The overlay shell mounts it at all times and gates the
- * call on `active` instead.) Presents the summary's three paragraphs as labelled sections titled
+ * LayoutPi's overlay shell mounts it at all times and gates the paid
+ * Anthropic call on `active`, so it fires on demand via `useAiSummary`, not
+ * as background overhead. (The grid shell, which LayoutPi no longer
+ * renders, mounted it lazily, only in the "ai" state.) Presents the summary's three paragraphs as labelled sections titled
  * by their real period — Now / [this evening|overnight|tomorrow] / Radar
  * analysis — with a loading state for the first fetch and an "unavailable"
  * fallback when a fetch fails (no summary yet) or the server answers its

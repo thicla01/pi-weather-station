@@ -1363,7 +1363,7 @@
  * LayoutPi's overlay shell.
  *
  * Matches only under LayoutPi's root when it carries `data-pi-shell`
- * (set under the priority-views model, ui/piLayout.js piShellVariant). There
+ * (set on every LayoutPi, ui/piLayout.js piShellVariant). There
  * the map stays at the full screen size in every state, and the rail
  * (right), the 58 px dock band (bottom) and, in the views, an opaque
  * sheet (x 210 to the right edge) lie over it. The chrome below reads
@@ -1605,13 +1605,14 @@
 }
 
 /* The views, once the sheet has slid in: 6 px short of the sheet (a
- * right inset of the viewport width minus 204, 596 on 800) at bottom 2,
- * on two lines within 192 px. */
+ * right inset of the sheet's 590 px plus 6, on every panel; chromeFor in
+ * ui/piShellGeometry.js gives the same 596) at bottom 2, on two lines
+ * within 192 px. */
 :global([data-pi-shell][data-pi-map="max"]) .map-wrapper :global(.leaflet-bottom.leaflet-right),
 :global([data-pi-shell][data-pi-map="conditions"]) .map-wrapper :global(.leaflet-bottom.leaflet-right),
 :global([data-pi-shell][data-pi-map="alert"]) .map-wrapper :global(.leaflet-bottom.leaflet-right),
 :global([data-pi-shell][data-pi-map="ai"]) .map-wrapper :global(.leaflet-bottom.leaflet-right) {
-  --c-attr-right: calc(100vw - 204px);
+  --c-attr-right: 596px;
   --c-attr-bottom: 2px;
   --c-attr-max-width: 192px;
 }

@@ -7,7 +7,7 @@ import {
   UiPrefsContext,
   AlertsContext,
 } from "~/AppContext";
-import { piShellVariant, priorityViewsEnabled } from "~/ui/piLayout";
+import { piShellVariant } from "~/ui/piLayout";
 import { isFrameRadarSource } from "~/ui/radarSources";
 import PlacesPopover from "~/components/ambient/PlacesPopover";
 import DockOverflowMenu from "~/components/ambient/DockOverflowMenu";
@@ -103,8 +103,8 @@ const FORECAST_VIEW_ICON = <InlineIcon icon={chartColumnIcon} />;
  * positioning logic (which measures the tapped button's bounding
  * rect via `e.currentTarget`) works uniformly.
  *
- * On LayoutPi's overlay shell (`piShellVariant()`, under the priority
- * views), the buttons are 44 px targets (`--ctrl-btn-size`, set on the
+ * On LayoutPi's overlay shell (`piShellVariant()`: every LayoutPi, the
+ * taller panels' stacked rail included), the buttons are 44 px targets (`--ctrl-btn-size`, set on the
  * overlay shell's dock by BottomDock/styles.css) and four of them leave the
  * row for a "···" overflow menu (`DockOverflowMenu`) after the System group:
  * marker, legend (frame radar sources only), and the localhost + DEBUG analysis-rings
@@ -140,9 +140,9 @@ const ControlButtons = () => {
   } = useContext(AppActionsContext);
   // The dock's view buttons (AI, forecast) arm the double-tap guard first
   // (ui/tapGuard.js — a keyboard activation does not arm it), on the
-  // priority views only (guardViewTap below). So does the timeline button
-  // on the overlay shell's dock (`dockOverflow`), whose switch to MIN
-  // brings the radar scrubber's track under the finger.
+  // overlay shell's dock only, so on every LayoutPi (guardViewTap below).
+  // So does the timeline button there (`dockOverflow`), whose switch to
+  // MIN brings the radar scrubber's track under the finger.
   const guardTap = useTapGuard();
   const {
     sleepNightMode,
@@ -173,26 +173,31 @@ const ControlButtons = () => {
     nearbyAlerts,
   } = useContext(AlertsContext);
 
-  // v3.3 priority-views dock context: true only inside LayoutPi (piLayoutState
-  // is set) with the opt-in flag on. Drives the IA button (opens AiView) and
-  // the radar-timeline button (maximizes to MIN so the scrubber gets the full
-  // radar width instead of the cramped MID half-pane).
-  const inPriorityDock = priorityViewsEnabled() && piLayoutState != null;
   // Any LayoutPi dock, v3.2 stacked rail or v3.3 priority views alike:
   // LayoutPi sets piLayoutState ("mid") on mount in both. Drives the
   // view-open buttons that must work on every Pi panel (IA, forecast).
   const inPiDock = piLayoutState != null;
-  // LayoutPi's overlay shell. piShellVariant() is non-null only on the
-  // priority-views model, and a non-null piLayoutState means LayoutPi (not
-  // LayoutDesktop) is mounted, bar the commit of a layout switch (LayoutPi
-  // sets and clears it in a passive effect) — the same pair LayoutPi uses
-  // to stamp `data-pi-shell`, which sizes these buttons to 44 px. Under it
-  // the marker, legend, rings and debug buttons move to the "···" menu.
+  // LayoutPi's overlay shell. piShellVariant() is the same constant on
+  // every layout, and a non-null piLayoutState means LayoutPi (not
+  // LayoutDesktop or LayoutMobile) is mounted, bar the commit of a layout
+  // switch (LayoutPi sets and clears it in a passive effect) — the same
+  // pair LayoutPi uses to stamp `data-pi-shell`, which sizes these buttons
+  // to 44 px. Under it the marker, legend, rings and debug buttons move to
+  // the "···" menu. So, since every LayoutPi takes that shell: every
+  // LayoutPi dock.
   const dockOverflow = inPiDock && piShellVariant() !== null;
-  // The view buttons' double-tap guard (AI, forecast), armed only on the
-  // priority views (ui/tapGuard.js). On the 10.1" v3.2 stacked rail the
-  // same buttons open the view in the rail, away from the dock, and that
-  // rail keeps its behaviour — no guard.
+  // The overlay shell's dock also decides where the radar timeline lives
+  // (the button maximizes to MIN so the scrubber gets the full radar
+  // width, never the strip beside the rail) and whether the view buttons
+  // guard a double tap. The name dates from when the priority views and
+  // the overlay shell were one gate (`priorityViewsEnabled() &&
+  // piLayoutState != null`); both follow the shell, so the stacked rail
+  // of the taller panels gets them too.
+  const inPriorityDock = dockOverflow;
+  // The view buttons' double-tap guard (AI, forecast), armed under the
+  // overlay shell (ui/tapGuard.js): the view's sheet slides in while the
+  // dock slides away under the finger, on the stacked rail's panels as on
+  // the 7".
   const guardViewTap = (e) => {
     if (inPriorityDock) guardTap(e);
   };
@@ -472,7 +477,7 @@ const ControlButtons = () => {
           return;
         }
         if (inPriorityDock) {
-          // v3.3 priority: the scrubber belongs on the fullscreen radar. Open it
+          // Overlay shell (every LayoutPi): the scrubber belongs on the fullscreen radar. Open it
           // on MIN via the EPHEMERAL piScrubberOpen flag — never the shared,
           // persisted radarTimelineVisible (a layout transition must not mutate
           // that v2/desktop/mobile pref). The dock is hidden in MIN, so this only
@@ -741,7 +746,7 @@ const ControlButtons = () => {
     </div>
   ) : null;
   // IA button — two behaviours sharing the sparkle glyph:
-  //  • Any LayoutPi (`inPiDock`, v3.2 stacked rail AND v3.3 priority views):
+  //  • Any LayoutPi (`inPiDock`, the stacked rail AND the priority views):
   //    opens the full-rail AiView. Neither Pi rail carries the Claude summary
   //    inline since the 2026-06 layout overhaul, so this view is the ONLY way
   //    to read it on a Pi panel. It was gated on `inPriorityDock` until
@@ -783,7 +788,7 @@ const ControlButtons = () => {
   // Forecast view-open (rail-affordance redesign 2026-06-24). Shown on the
   // Pi dock in BOTH v3.2 (classic 3-states) and v3.3 (priority views) — the
   // gate is `piLayoutState != null`, which LayoutPi sets ("mid") on mount in
-  // both, NOT the v3.3-only `inPriorityDock`. This is deliberate: NowcastLine
+  // both. This is deliberate: NowcastLine
   // lost its maximize in both layouts, so the forecast MUST be reachable from
   // the dock in both or the v3.2 user is stranded (LLD §2.8 / §3.4). It is a
   // silent view-open (no toast: opening a full-rail view IS the visible

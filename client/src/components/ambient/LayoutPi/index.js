@@ -28,7 +28,7 @@ import useTouchCancel from "./useTouchCancel";
 import styles from "./styles.css";
 
 // No view host to lay out and paint ahead (useHostWarmup): off the overlay
-// shell, or without the priority views (no conditions or alert host).
+// shell.
 const NO_WARM_HOSTS = Object.freeze([]);
 
 /**
@@ -93,13 +93,21 @@ const NO_WARM_HOSTS = Object.freeze([]);
  * The radar scrubber is `WeatherMap/RadarTimeline` (rendered by
  * WeatherMap inside the map cell); no ambient-level wrapper is needed.
  *
- * Everything above describes the grid shell: a CSS grid whose columns
- * and rows morph between the states (the map card resizes, MapResizer
- * re-fits Leaflet on every frame), now used only with the priority views
- * off (the stacked rail of the taller panels). Under the priority-views
- * model (`piShellVariant()`, ui/piLayout.js; no localStorage key of its
- * own selects it) LayoutPi renders the "overlay shell" instead, the same
- * components in a different arrangement:
+ * Everything above describes the states and the grid shell that first
+ * carried them: a CSS grid whose columns and rows morph between the states
+ * (the map card resizes, MapResizer re-fits Leaflet on every frame).
+ * LayoutPi no longer renders that shell. Since 2027-01 every LayoutPi,
+ * whatever the viewport's height, renders the "overlay shell"
+ * (`piShellVariant()`, ui/piLayout.js: a constant, no gate and no
+ * localStorage key), the same components in a different arrangement; the
+ * grid shell's branches below (`shellVariant` null) and its rules in
+ * styles.css are kept, unreachable, until they are removed (ROADMAP.md,
+ * technical debt). The priority-views gate (540 px) now picks the rail's
+ * content only: the compact glance with its conditions and alert views,
+ * or, above, the stacked rail († in the diagram above; the root then
+ * carries `data-pi-rail="stacked"`), whose forecast and AI views open in
+ * the same sheet.
+ *
  *
  *   ┌──────────────────────────────────────┬─────────────────┐
  *   │ WeatherMap, full screen, every state │ rail frame      │
@@ -131,8 +139,10 @@ const NO_WARM_HOSTS = Object.freeze([]);
  *   touches they take (the views' shield by useTouchCancel; the dock band's
  *   two only while raised, by useShellTiming), so none leaks a click once
  *   they lift.
- *   Views: an opaque sheet (x 210 → right edge) slides in over the rail and
- *   holds the four view hosts, stacked in one cell and always laid out (the
+ *   Views: an opaque sheet 590 px wide on every panel (x 210 → right edge
+ *   on 800 px, x 434 on 1024) slides in over the rail and holds the view
+ *   hosts (four under the priority views, the forecast's and the AI's on
+ *   the stacked rail), stacked in one cell and always laid out (the
  *   AI view's included), those of the other states skipped by
  *   `content-visibility: hidden`, so an opening only switches which one
  *   shows, each laid out and painted once ahead, out of sight, in an idle
@@ -140,8 +150,8 @@ const NO_WARM_HOSTS = Object.freeze([]);
  *   for that frame, its layer dropped on the next); the slide starts one
  *   frame into its curve, so its first frame already shows the sheet moved;
  *   a transparent full-screen shield under the sheet gesture-locks the map
- *   and the rail from the first frame of the slide (the 210 px strip of map
- *   left of the sheet, once it lands) until the dock is back after the view
+ *   and the rail from the first frame of the slide (the strip of map left
+ *   of the sheet, once it lands: 210 px on 800, 434 px on 1024) until the dock is back after the view
  *   closes; the rail stays painted under the sheet, at opacity 1 and inert
  *   (no fade either way), and the dock hides as in MIN. The map holds still
  *   under the slide, then recentres in one frame once the sheet has landed;
@@ -161,6 +171,10 @@ const NO_WARM_HOSTS = Object.freeze([]);
  *   map sits in a clip the size of the cleared area (one-frame switches,
  *   no slides). Reduced motion: no transition; every switch in one frame,
  *   MIN ↔ MID and the views alike.
+ *   The stacked rail (taller panels) differs in one thing: its frame keeps
+ *   a layer of its own and stays painted and opaque through MIN, off
+ *   screen, so it slides out and back with no fade (styles.css, the
+ *   `[data-pi-rail="stacked"]` block, with the measurements behind it).
  *   Rail cards, now over the live radar: 10 px gaps on screen at every
  *   density, nightRed surfaces at 96 % (styles.css), NowcastLine's alarm
  *   tiers opaque and its calm line on --c-surface (NowcastLine's own
@@ -177,8 +191,7 @@ const NO_WARM_HOSTS = Object.freeze([]);
  * is a child mounted once, `[data-pi-dock-shield]` with `data-active`, and
  * so is its double-tap guard, `[data-pi-dock-guard]` with `data-active` (and
  * `--pi-dock-guard-x`, the click's x, inline); geometry and timing rules in
- * `ui/piShellGeometry.js`, CSS in styles.css. Off the priority views none of
- * this renders.
+ * `ui/piShellGeometry.js`, CSS in styles.css.
  *
  * @returns {JSX.Element} Pi layout
  */
@@ -196,7 +209,9 @@ const LayoutPi = () => {
 
   // v3.3 priority-views model — opt-in/short-7" only. When on, the rail is a
   // compact glance whose Hero ⤢ opens the Conditions view (metrics + indoor
-  // move there); off, it's the v3.2 stacked rail (unchanged).
+  // move there); off, it's the stacked rail (feels-like, 2×2 metrics,
+  // indoor block, inline alert detail). It picks the rail's content, not
+  // the shell.
   const priority = priorityViewsEnabled();
 
   // Sentinel pattern: set `piLayoutState` to "mid" on mount (so the
@@ -210,11 +225,13 @@ const LayoutPi = () => {
     return () => setPiLayoutState(null);
   }, [setPiLayoutState]);
 
-  // The overlay shell (on under the priority-views model, see ui/piLayout.js
-  // piShellVariant). null = the grid shell: no root attribute, so every
-  // overlay-shell rule in styles.css (all keyed on `[data-pi-shell]` /
-  // `[data-pi-form]`) stays inert, and the timing hook tracks nothing (its
-  // states are piLayoutState itself).
+  // The overlay shell: every LayoutPi (ui/piLayout.js piShellVariant, a
+  // constant). null would be the grid shell, which nothing selects any
+  // more: no root attribute, so every overlay-shell rule in styles.css (all
+  // keyed on `[data-pi-shell]` / `[data-pi-form]`) stays inert, and the
+  // timing hook tracks nothing (its states are piLayoutState itself). The
+  // null branches below are that shell's, kept until it is removed
+  // (ROADMAP.md, technical debt).
   const shellVariant = piShellVariant();
   const shellForm = piShellForm(shellVariant);
   // The boxes useShellTiming waits on (read in its effects only): its own
@@ -267,14 +284,22 @@ const LayoutPi = () => {
   const aiHostRef = useRef(null);
   const forecastHostRef = useRef(null);
   const warmHosts = useMemo(
-    () => (shellVariant !== null && priority
-      ? [
-        { state: "conditions", ref: conditionsHostRef },
-        { state: "alert", ref: alertHostRef },
+    () => {
+      if (shellVariant === null) return NO_WARM_HOSTS;
+      // The two hosts every sheet holds; the stacked rail (no conditions
+      // or alert host) has these alone.
+      const sheetHosts = [
         { state: "ai", ref: aiHostRef },
         { state: "max", ref: forecastHostRef },
-      ]
-      : NO_WARM_HOSTS),
+      ];
+      return priority
+        ? [
+          { state: "conditions", ref: conditionsHostRef },
+          { state: "alert", ref: alertHostRef },
+          ...sheetHosts,
+        ]
+        : sheetHosts;
+    },
     [shellVariant, priority],
   );
   // Then, once the alert host is warm, the style warm-up of the alert
@@ -300,12 +325,15 @@ const LayoutPi = () => {
   // its motion — clearing the flag re-renders every PiLayoutContext
   // reader — and the scrubber is hidden and inert from the switch's own
   // commit anyway; see ui/piShellGeometry.js scrubberFlagClears.)
+  // The scrubber living in MIN is the overlay shell's rule, so the shell
+  // decides, not the rail's content: the stacked rail follows it too.
+  const scrubberInMin = shellVariant !== null;
   const scrubberGone = scrubberFlagClears(piLayoutState, shellVariant ? shell.settled : undefined);
   useEffect(() => {
-    if (priority && scrubberGone && piScrubberOpen) {
+    if (scrubberInMin && scrubberGone && piScrubberOpen) {
       setPiScrubberOpen(false);
     }
-  }, [priority, scrubberGone, piScrubberOpen, setPiScrubberOpen]);
+  }, [scrubberInMin, scrubberGone, piScrubberOpen, setPiScrubberOpen]);
 
   const mapArea = (
     <div className={`${styles.mapArea} map-container ${darkMode ? "map-dark-mode" : ""} ${mouseHide ? "map-mouse-hide" : ""}`}>
@@ -336,12 +364,12 @@ const LayoutPi = () => {
        * hero on top of the radar. Overlay shell: always mounted, live in MIN
        * only (hidden and inert elsewhere), so it fades in 150–300 ms after
        * the slide to MIN starts and fades out in 100 ms as the slide back
-       * starts (FloatingMiniBanner's styles.css). `guardTaps`: the model
-       * this layout renders (`priority`), so the banner's tap arms the
-       * double-tap guard on the priority views only
-       * (FloatingMiniBanner). */}
+       * starts (FloatingMiniBanner's styles.css). `guardTaps`: under the
+       * overlay shell the banner's tap brings the rail's first card under
+       * the finger, so it arms the double-tap guard there, on the priority
+       * views and on the stacked rail alike (FloatingMiniBanner). */}
       {shellVariant
-        ? <FloatingMiniBanner guardTaps={priority} onExpand={() => setPiLayoutState("mid")} shellLive={focused} overlayRef={shellElements.overlayRef} />
+        ? <FloatingMiniBanner guardTaps onExpand={() => setPiLayoutState("mid")} shellLive={focused} overlayRef={shellElements.overlayRef} />
         : focused && <FloatingMiniBanner guardTaps={priority} onExpand={() => setPiLayoutState("mid")} />}
     </div>
   );
@@ -391,8 +419,10 @@ const LayoutPi = () => {
       <AirCard suppressAqRow={!!airAlert} />
       {/* Metrics + indoor: in the v3.3 glance these relocate to the
         * Conditions view (the glance stays compact for the font-size
-        * budget); the v3.2 stacked rail keeps them inline. */}
-      {!priority && <MetricsGrid />}
+        * budget); the stacked rail keeps them inline. `portalDetails`: the
+        * overlay shell's rail frame is only as tall as its content and
+        * scrolls, so the UV popover goes through its portal (MetricsGrid). */}
+      {!priority && <MetricsGrid portalDetails={shellVariant !== null} />}
       {!priority && <IndoorBlock />}
     </div>
   );
@@ -462,6 +492,12 @@ const LayoutPi = () => {
       ref={rootRef}
       className={styles.layout}
       data-pi-state={shownState}
+      // The stacked rail (viewports taller than 540 px). It is taller and
+      // holds twice the cards of the 7" glance, so its frame keeps its
+      // painted layer through MIN (styles.css, the `[data-pi-rail="stacked"]`
+      // rules, with the measurements). Constant for the mount: no switch
+      // changes it.
+      data-pi-rail={shellVariant !== null && !priority ? "stacked" : undefined}
       {...piShellRootAttributes(shellVariant)}
       {...shell.attributes}
     >

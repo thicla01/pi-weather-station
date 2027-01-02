@@ -508,10 +508,8 @@ export default function useShellTiming(variant, state, scrubberOpen, rootRef, ra
   // cleanup runs (a child's refs first), hence the element kept by the last
   // present. The map chrome's `inert` goes back as each element leaves the
   // shell registry (ui/shellElements.js), the zoom bar's with ShellZoomInert
-  // (WeatherMap). Defensive: the compiled LayoutPi never turns the shell off
-  // (the React Compiler memoizes its argument-less `piShellVariant()` call
-  // once per mount, a desktop window resized across 540 px included), but
-  // its source reads the gate per render and nothing pins that memoization.
+  // (WeatherMap). Defensive: LayoutPi never turns the shell off
+  // (`piShellVariant()` is a constant).
   // Also runs on LayoutPi's unmount, on a cell about to go.
   useLayoutEffect(() => {
     if (!active) return undefined;

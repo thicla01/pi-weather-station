@@ -34,10 +34,12 @@ or an incident teaches something new, add it here and keep CLAUDE.md's list shor
 Each rule carries one or more labels.
 
 - **[Chromium]**: measured on Chromium only; Firefox and WebKit are not measured.
-- **[7" shell]**: codified or measured on LayoutPi's 7" overlay shell only (a CSS viewport 540 px
-  tall or less, or the `forcePriorityViews` override). For such a rule, the 10.1" stacked rail,
-  LayoutDesktop and LayoutMobile were not measured: take its recipe elsewhere only with a
-  measurement.
+- **[7" shell]**: codified or measured on LayoutPi's overlay shell as the 7" panel shows it only
+  (a CSS viewport 540 px tall or less, or the `forcePriorityViews` override: the glance rail).
+  Since January 2027 the same shell runs on the taller LayoutPi panels too, with the stacked rail
+  (e.g. the 10.1" at 1024 × 640 CSS); there only what rule 2 and the `will-change` rule say was
+  measured, on one 10.1" kiosk, a Pi 5. For a [7" shell] rule, those taller panels, LayoutDesktop
+  and LayoutMobile were not measured: take its recipe elsewhere only with a measurement.
 - **[Pi kiosk]**: any app shown on these Pi kiosks.
 - **[any app]**: any web app, kiosk or not; for the React rules, any React app.
 - **[process]**: how to work, not what to code.
@@ -81,11 +83,24 @@ Same numbering and substance as CLAUDE.md › Kiosk performance.
   transition repaints at every frame: 0.15 s of `background` on a dock button cost 8 + 7 dock
   rasterisations (bench trace, Pi 4 with the 7" panel, October 2026). The 300 ms, and the shell's
   250 ms slides and 100–150 ms fades, are the designer's choreography, not measured costs.
-- **Scope:** [Pi kiosk], measured on the [7" shell]. **Check:** `npm test`; in each changed
+  In January 2027 the same layout replaced the grid on the taller LayoutPi panels (the stacked
+  rail). One 10.1" kiosk (Pi 5, 1024 × 640 CSS at scale 1.25, font L, a 40 Hz panel, so 25 ms per
+  refresh; 2027-01-01), arms alternated in one session, frames counted from the tap, median of 15
+  taps per arm — grid, then overlay: opening the forecast, first image at 44 ms then 12 taps of 15
+  with a missed refresh, against 57 ms then 6; closing it, 70 ms then 15 of 15, against 65 ms then
+  none; into the full-screen radar, 81 ms then 6, against 91 ms then 2; back to the rail, 54 ms
+  then 6, against 83 ms then none. That late first image on the two radar switches was the
+  stacked rail repainted whole in the switch's first frame; with the rail kept painted (the
+  `will-change` rule below), a second session of 10 taps per arm gave 62 ms against the grid's 69
+  back to the rail, and 64 against 75 into the full-screen radar. Limits: one kiosk, a Pi 5, not
+  the Pi 4 gate of rule 7; no other mid-size panel; a tally of taps, not the 7" bench's verdict
+  count.
+- **Scope:** [Pi kiosk], measured on the [7" shell], and on one 10.1" kiosk as said above. **Check:** `npm test`; in each changed
   stylesheet, read every `transition`: property, duration, trigger.
-- **Status.** Pinned for the 7" shell by `test/piShellGeometry.test.js`. Outside the rule
-  (ROADMAP debt entry; not exhaustive): the 10.1" stacked rail's `grid-template-columns` / `-rows`
-  transition (its map column resizes; `MapResizer` follows it with a `ResizeObserver`);
+- **Status.** Pinned for LayoutPi's overlay shell by `test/piShellGeometry.test.js`; every
+  LayoutPi takes that shell since January 2027, so the 10.1" stacked rail's
+  `grid-template-columns` / `-rows` transition no longer runs (the grid shell's code is kept,
+  unreachable: ROADMAP debt entry). Outside the rule (ROADMAP debt entry; not exhaustive):
   LayoutDesktop's hero-slot `right` and rail `width` transitions (200 ms; its map is full-bleed
   and doesn't resize); colour transitions on controls: the dock's buttons off the overlay shell
   (150 ms), ChartTabs' pills and tabs (120 ms), the health chip, the radar timeline's buttons.
@@ -163,8 +178,9 @@ Same numbering and substance as CLAUDE.md › Kiosk performance.
   at the control's level (one point above at most); on a Pi 3B, CPU and graphics memory at rest are
   information only.
 - **Status.** In the code (`HealthIndicator` at 2 min; the radar timeline's 30 s clock, stopped
-  while the 7" shell hides it), with no test for the timers; on the 7" shell,
-  `test/piShellGeometry.test.js` keeps `will-change` to the sheet, its warm-up pose and the shield.
+  while LayoutPi's shell hides it), with no test for the timers; on LayoutPi,
+  `test/piShellGeometry.test.js` keeps `will-change` to the sheet, its warm-up pose, the shield
+  and the stacked rail's frame (the taller panels).
   Before its Kiosk performance section, CLAUDE.md (React components) asked only that timers be
   cleaned up.
 
@@ -240,15 +256,37 @@ Chromium kiosks only):
   10.1" kiosks"). Correctness more than speed. [any app] Status: CLAUDE.md › CSS
   (`backdrop-filter` only); `test/piShellGeometry.test.js` for the shell.
 - **No permanent `will-change`**, except a measured exception pinned in a test: today the sliding
-  view sheet (and its warm-up pose, for one frame) and the views' shield while mounted. Never on
-  the rail, never to keep content from repainting. Without it, the shield was squashed into the
+  view sheet (and its warm-up pose, for one frame), the views' shield while mounted, and the
+  stacked rail's frame on the taller LayoutPi panels (below). Never on the 7" glance rail, never
+  to keep content from repainting. Without it, the shield was squashed into the
   rail's layer, which grew from 300 × 256 to 800 × 480 px and rasterised two rail tiles in the
   tap's frame instead of one (bench measurement, Pi 4 with the 7" panel, October 2026). [Pi kiosk]
   [7" shell] Status: `test/piShellGeometry.test.js`; no guard outside LayoutPi.
+- **The stacked rail keeps its painted layer through the full-screen radar** (the taller LayoutPi
+  panels only, `data-pi-rail="stacked"`): its frame has `will-change: transform`, stays visible
+  and opaque while off screen, and slides out and back with no fade. That rail is 300 × 398 px
+  (457 at font L) with eight cards, against the 7" glance's 300 × 256 with four; hidden and faded
+  as on the 7", it was repainted whole in the first frame of each return, whose GPU draw took
+  about 30 ms on a 25 ms refresh. One 10.1" kiosk (Pi 5, 40 Hz panel, 2027-01-01), 10 taps per
+  arm, arms alternated, first image after the tap and its GPU draw — back to the rail: grid shell
+  69 ms / 12 ms; overlay shell with the 7" rules 77 / 30; with a layer of its own only 73 / 30;
+  layer, left visible, still fading to opacity 0: 82 / 32; layer, visible and opaque (what
+  ships) 62 / 20. Into the full-screen radar: 75 / 24, 78 / 30, 80 / 30, 81 / 29, 64 / 19. So
+  the layer alone buys nothing; staying opaque does (opaque and visible without `will-change`
+  was not measured). Cost: one more painted layer in the full-screen radar (about 0.22 Mpx of
+  9.4), and no cost shown on radar playback there (16 windows of 30 s at 4×, alternated, on an
+  active radar: 12 stalls of about 100 ms without it, 10 with it; the stalls are in both arms,
+  and a kernel trace on that kiosk ties them to a clock request to the Pi 5's firmware that takes
+  about 104 ms when 4× playback's 250 ms cadence lands on it — below the application; not
+  measured on the grid shell or on a 7" panel). Limits: one kiosk, a
+  Pi 5, no Pi 4; at 60 Hz a 20 ms draw still misses a refresh. The 7" glance rail keeps its own
+  measured rules. [Pi kiosk], one 10.1" kiosk. Status: `ambient/LayoutPi/styles.css`,
+  `test/piShellGeometry.test.js`.
 - **A covered surface that will show again soon (the rail under an opaque sheet) stays painted
   underneath**, at opacity 1, with no fade, only `inert`. `visibility: hidden` and
-  `content-visibility: hidden` drop its tiles, even with `will-change` (measured); `opacity: 0` is
-  presumed to do the same, not measured. [7" shell] Status: `ambient/LayoutPi/styles.css`.
+  `content-visibility: hidden` drop its tiles, even with `will-change` (measured); so does
+  `opacity: 0` (measured in January 2027 on a 10.1" kiosk, the rule above; it was presumed
+  until then). [7" shell] Status: `ambient/LayoutPi/styles.css`.
 - **A tap rasterises no tile outside what changes (the sheet)**: check it in a trace. Each tile cost
   8 to 22 ms (Pi 3B, indicative, October 2026). On the rail the causes were `inert` toggled on a
   container without a permanent `touch-action`, and an opacity fade on a container that stays
@@ -710,5 +748,6 @@ against this repository are marked *(unverified)*.
   document by keyword.
 - Figures from the private bench are labelled as such and can't be re-checked from this repository.
 - The bench measured the UI on a Pi 4 with the 7" panel and a Pi 3B only, in Chromium only:
-  Firefox and WebKit are not measured, nor are the 10.1" stacked rail and LayoutMobile, and
+  Firefox and WebKit are not measured, nor is LayoutMobile; the taller LayoutPi panels (the
+  stacked rail) were measured on one 10.1" kiosk only, a Pi 5, in January 2027 (rule 2), and
   LayoutDesktop only by one indicative blur test on a Pi 3B driving a 1080p screen (rule 4).

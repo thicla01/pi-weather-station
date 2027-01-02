@@ -133,8 +133,8 @@
   color: var(--c-text-dim);
 }
 
-/* LayoutPi's overlay shell (`[data-pi-shell]`, set under the priority-views
- * model; never set by LayoutDesktop or LayoutMobile). There the banner is
+/* LayoutPi's overlay shell (`[data-pi-shell]`, set on every LayoutPi;
+ * never set by LayoutDesktop or LayoutMobile). There the banner is
  * one of the map overlays that change between MID and MIN: always mounted,
  * live in MIN only, inert elsewhere (`shellLive`, set in the switch's own
  * commit). Arriving, it waits 150 ms (a transition-delay), then fades in and

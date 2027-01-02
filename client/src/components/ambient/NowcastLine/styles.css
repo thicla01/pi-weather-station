@@ -153,7 +153,7 @@
 .dot-low  { background-color: var(--c-danger); }
 
 /* LayoutPi's overlay shell (`data-pi-shell` on the LayoutPi root, set
- * under the priority-views model). There the rail floats
+ * on every LayoutPi). There the rail floats
  * over the live radar instead of sitting on the layout's opaque --c-bg,
  * so the line's fills are taken from the shared card recipe:
  *   - alarm tiers (orange / red) become opaque, a 16 % warn / danger wash

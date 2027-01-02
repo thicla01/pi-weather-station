@@ -24,11 +24,13 @@
  * was removed in the 2026-05-28 v3.1 consolidation — see LayoutPi/
  * index.js for the migration note.
  *
- * All of the above is the grid shell, used with the priority views off.
- * Under the priority-views model LayoutPi stamps `data-pi-shell` on the
- * root, and the overlay shell at the end of this file replaces the grid —
- * no column morph, no MapResizer refit; the map keeps the full screen and
- * the rail, dock and view sheet float over it. */
+ * All of the above is the grid shell. LayoutPi no longer renders it:
+ * since 2027-01 it stamps `data-pi-shell` on the root at every viewport
+ * height (ui/piLayout.js piShellVariant), and the overlay shell at the end
+ * of this file replaces the grid — no column morph, no MapResizer refit;
+ * the map keeps the full screen and the rail, dock and view sheet float
+ * over it. The grid shell's rules stay here, with nothing to match, until
+ * they are removed (ROADMAP.md, technical debt). */
 
 .layout {
   display: grid;
@@ -358,10 +360,12 @@
 /* ============================================================
  * The "overlay shell"
  *
- * Applies only when LayoutPi stamps `data-pi-shell` on the root, which it
- * does under the priority-views model (ui/piLayout.js piShellVariant).
- * Every rule below is keyed on `[data-pi-shell]` or `[data-pi-form]`, so
- * off the overlay shell the grid shell above is the whole story. Geometry
+ * Applies when LayoutPi stamps `data-pi-shell` on the root, which it does
+ * on every mount, at every viewport height (ui/piLayout.js
+ * piShellVariant): with the priority views' glance rail at 540 px tall or
+ * less, with the stacked rail above (`data-pi-rail="stacked"` on the
+ * root). Every rule below is keyed on `[data-pi-shell]` or
+ * `[data-pi-form]`, so the grid shell's rules above never mix in. Geometry
  * and values: ui/piShellGeometry.js; test/piShellGeometry.test.js checks
  * the custom properties declared on the root here against it, and that
  * every rule naming an overlay-shell-only box is gated. Form 2
@@ -419,7 +423,10 @@
   --pi-rail-top: 10px;
   --pi-rail-width: 300px;
   --pi-rail-dock-gap: 10px;
-  --pi-sheet-left: 210px;
+  /* The sheet is 590 px wide on every panel (the 7" panel's 800 − 210),
+   * so its left edge, the width of the map strip beside it, grows with the
+   * screen: 210 px on 800, 434 px on 1024 (piShellGeometry.sheetLeftFor). */
+  --pi-sheet-left: calc(100vw - 590px);
   /* What the rail hides at the right in MID (300 + 10): the cleared map
    * zone is the viewport minus this. */
   --pi-rail-span: calc(var(--pi-rail-width) + var(--pi-rail-right));
@@ -713,6 +720,60 @@
     transform var(--pi-shell-duration) var(--pi-shell-easing),
     opacity var(--pi-shell-duration) var(--pi-shell-easing),
     visibility 0s linear var(--pi-shell-duration);
+}
+
+/* The stacked rail (`data-pi-rail="stacked"`: a LayoutPi viewport taller
+ * than 540 px, e.g. the 10.1" at 1024 × 640) keeps its painted layer
+ * through MIN. It is 300 × 398 px (457 at font L) with eight cards,
+ * against the 7" glance's 300 × 256 with four, and a layer hidden by
+ * `visibility` keeps no tiles (above), so with the rules above every
+ * return from MIN repainted all of it in the switch's first frame.
+ * Measured on a 10.1" kiosk (Pi 5, 1024 × 640 CSS at scale 1.25, font L,
+ * a 40 Hz panel, so 25 ms per refresh; 2027-01-01, ten taps per arm,
+ * arms alternated in one session):
+ *   - with the rules above, the first frame of a MIN ↔ MID switch spent
+ *     about 30 ms in the GPU draw, more than a refresh: back to MID, the
+ *     first image came 77 ms after the tap (69 ms on the grid shell these
+ *     panels had until then);
+ *   - with this block, 20 ms of draw and the first image at 62 ms (into
+ *     MIN: 64 ms, against 75 ms on the grid shell); afterwards no tap of
+ *     ten missed a refresh on the way back, two of ten on the way into MIN
+ *     (four of ten on the grid shell);
+ *   - the ingredients, told apart: a layer of its own alone changed
+ *     nothing (73 ms), nor did that layer left visible but still fading to
+ *     opacity 0 (82 ms) — a layer at opacity 0 loses its tiles like a
+ *     hidden one. Staying OPAQUE is what counts. Opaque and visible
+ *     without `will-change` was not measured;
+ *   - keeping the dock in the render, or dropping the cards' shadows,
+ *     changed nothing;
+ *   - cost: one more painted layer in MIN (about 0.22 Mpx of 9.4), and no
+ *     cost shown on radar playback in MIN (16 windows of 30 s at 4×,
+ *     alternated, on an active radar).
+ * Limits: one kiosk, a Pi 5; no Pi 4, no other mid-size panel; at 60 Hz a
+ * 20 ms draw would still miss a refresh.
+ * So, on this rail only:
+ *   - `will-change: transform` on the frame: a layer of its own at rest
+ *     in MIN, where it is off screen and no transition runs. The third
+ *     holder of a permanent will-change, with the sheet and the views'
+ *     shield (test/piShellGeometry.test.js lists them);
+ *   - MIN: the frame stays visible (`visibility: inherit`) and opaque, off
+ *     screen by its transform (the root clips it), and inert as before
+ *     (LayoutPi);
+ *   - so no fade: on these panels the rail slides out and back opaque.
+ * The 7" glance rail (no `data-pi-rail`) keeps the rules above, which
+ * were measured on that panel: no will-change on it, hidden and faded in
+ * MIN. */
+.layout[data-pi-shell][data-pi-rail="stacked"] .railFrame {
+  will-change: transform;
+}
+
+.layout[data-pi-shell][data-pi-rail="stacked"][data-pi-state="min"] .railFrame {
+  opacity: 1;
+  /* `inherit`, never the `visible` keyword (test/piShellGeometry.test.js,
+   * the visibility guard): the frame is as visible as the layout it is in,
+   * and so can't show through a hidden ancestor. */
+  visibility: inherit;
+  transition: transform var(--pi-shell-duration) var(--pi-shell-easing);
 }
 
 /* Dock: an opaque full-width band at the bottom, over the map. 58 px
